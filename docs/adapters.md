@@ -14,7 +14,7 @@
 
 ## 接入计价资料
 
-[计价端口](../src/contracts/pricing-file.ts)单独提供目录和单位工程清单读取。算量工程的图形修改仍由 `FormatAdapter` 处理。[计价适配器](../src/adapters/pricing)按文件类型选择读取器，和安装算量共用只读 ZIP 校验。i20 原生文件只核对版本及模板提示，CJZ 按目录中的文件编号读取清单。两种读取器均未提供落盘操作。[核对规则](../src/domain/pricing-check.ts)按完整编码匹配并复核分部分项小计。
+[计价端口](../src/contracts/pricing-file.ts)单独提供目录和单位工程清单读取。算量工程的图形修改仍由 `FormatAdapter` 处理。[计价适配器](../src/adapters/pricing)按文件类型选择读取器，和安装算量共用只读 ZIP 校验。i20 原生工程、备份和模板只核对版本及模板提示，CJZ 按目录中的文件编号读取分部分项、措施和造价汇总。两种读取器均未提供落盘操作。[核对规则](../src/domain/pricing-check.ts)按完整编码匹配并复核分部分项小计。[费用核对](../src/domain/fees.ts)按文件内的行变量计算加法，拒绝重名变量并保留未经计算的公式。
 
 ## 登记本机资料
 

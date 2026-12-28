@@ -1,33 +1,18 @@
 import type { PricingRow, UnitBill } from "../contracts/pricing-file.js"
 import type { BillRow } from "../contracts/site.js"
+import { tally } from "./money.js"
 import { normalizeUnit } from "./pricing.js"
 
-function cents(value: number | null) {
-  if (value === null) return null
-  const result = Math.round(value * 100)
-  return Number.isSafeInteger(result) && Math.abs(result / 100 - value) < 1e-8 ? result : null
-}
-
 export function billTotals({ declared, rows }: UnitBill) {
-  let sum = 0, missing = 0, fractional = 0, withoutPrice = 0, withoutQuantity = 0
   const codes = new Set<string>()
   const duplicateCodes = new Set<string>()
   for (const row of rows) {
-    if (row.unitPrice === null) withoutPrice++
-    if (row.quantity === null) withoutQuantity++
     if (codes.has(row.code)) duplicateCodes.add(row.code)
     codes.add(row.code)
-    const line = cents(row.total)
-    if (row.total === null) missing++
-    else if (line === null) fractional++
-    else sum += line
-    if (!Number.isSafeInteger(sum)) throw new Error("合价汇总超出精确计算范围")
   }
-  const amount = cents(declared)
-  const complete = !missing && !fractional
-  return { items: rows.length, missingTotals: missing, fractionalCentTotals: fractional, withoutPrice, withoutQuantity,
-    duplicateCodes: duplicateCodes.size, declared, lineSum: complete ? sum / 100 : null,
-    difference: complete && amount !== null ? (sum - amount) / 100 : null }
+  return { ...tally(declared, rows.map(row => row.total)), duplicateCodes: duplicateCodes.size,
+    withoutPrice: rows.filter(row => row.unitPrice === null).length,
+    withoutQuantity: rows.filter(row => row.quantity === null).length }
 }
 
 const tidy = (s: string) => s.replace(/\r\n?/g, "\n").split("\n").map(line => line.trim()).join("\n").trim()

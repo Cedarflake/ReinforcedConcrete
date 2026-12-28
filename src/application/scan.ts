@@ -1,4 +1,5 @@
 import type { Capabilities } from "../contracts/ports.js"
+import { pricingFormat } from "../contracts/pricing-file.js"
 import type { PricingHeader } from "../contracts/pricing-file.js"
 import type { ModelHints, SetupRequest } from "../contracts/setup.js"
 import { drawingFile, fileRef, sourceProfile } from "../contracts/site.js"
@@ -9,11 +10,11 @@ import { distinct, parseJson, requireValue } from "./site.js"
 import type { Site } from "./site.js"
 
 const mib = 1024 * 1024
-const allowed = /\.(?:dwg|iaz|json|cjz|ybkx|iyst)$/i
+const allowed = (file: string) => /\.(?:dwg|iaz|json)$/i.test(file) || !!pricingFormat(file)
 const generated = /^(?:profile|draft|mapping|item|manifest|audit|copy)-[a-f0-9]{20}\.json$|^site-[a-f0-9]{12}-[a-f0-9]{16}\./i
 
 export function setupCandidate(file: string) {
-  return allowed.test(file) && !generated.test(file)
+  return allowed(file) && !generated.test(file)
 }
 
 interface Drawing {
@@ -58,7 +59,7 @@ export function scanWorkspace(site: Site, args: SetupRequest) {
   for (const { file, size } of candidates.sort((a, b) => a.file.localeCompare(b.file, "en"))) {
     const dwg = /\.dwg$/i.test(file), json = /\.json$/i.test(file)
     const limit = (dwg ? 192 : json ? 48 : 128) * mib
-    if (!allowed.test(file) || !fileRef.safeParse(file).success || size === 0 || size > limit) {
+    if (!allowed(file) || !fileRef.safeParse(file).success || size === 0 || size > limit) {
       skipped.push({ file, reason: "文件类型、名称或大小不适用" })
       continue
     }
@@ -70,7 +71,7 @@ export function scanWorkspace(site: Site, args: SetupRequest) {
     ids.add(id)
     const asset = { id, file, sha256 }
     try {
-      if (/\.(?:cjz|ybkx|iyst)$/i.test(file)) {
+      if (pricingFormat(file)) {
         pricing.push({ ...asset, header: site.ports.pricing(bytes, file).header })
         continue
       }

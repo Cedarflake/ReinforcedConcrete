@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url"
 import { createLocalSession } from "../runtime.js"
 import { digest } from "../src/adapters/local.js"
 import { openPricing } from "../src/adapters/pricing/index.js"
-import { backup, equipmentItem, exchange } from "./support/pricing.js"
+import { backup, equipmentItem, exchange, fees } from "./support/pricing.js"
 
 const profile = fileURLToPath(new URL("../../examples/room/profile.json", import.meta.url))
 const target = { pricing: "test.CJZ", unitId: "A1" }
@@ -93,9 +93,69 @@ test("i20 文件仅返回版本和模板线索，未知结构、错误引用和�
   assert.ok(!JSON.stringify(native.header).includes("本地"))
   assert.throws(() => native.bill("A1"), /CJZ/)
   assert.throws(() => openPricing(exchange(), "practice.iyst"))
+  assert.throws(() => openPricing(Buffer.from("d0cf11e0a1b11ae1", "hex"), "sample.mbgx"), /旧式复合文档/)
+  assert.equal(openPricing(backup("tag", "地区总承包"), "test.mbgx").header.version, "地区总承包")
+  assert.throws(() => openPricing(backup("tag", "未知值"), "sample.mbgx"), /文档版本/)
   assert.throws(() => openPricing(exchange(undefined, s => s.replace("B1", "A1")), "test.cjz"), /重复引用/)
   assert.throws(() => openPricing(exchange(undefined, s => '<!DOCTYPE x>' + s), "test.cjz"), /XML/)
   assert.throws(() => openPricing(exchange(equipmentItem.replace('工程量="2"', '工程量="1e20"')), "test.cjz")
     .bill("A1"), /数值/)
   assert.throws(() => openPricing(exchange("<未知>" + equipmentItem + "</未知>"), "test.cjz").bill("A1"), /清单分组/)
+})
+
+test("MBGX 的版本字段允许附加前缀，模板和名称都不替代工程的实选清单规则", t => {
+  const { dir, call } = sample(t)
+  const path = join(dir, "24清单.mbgx")
+  writeFileSync(path, backup("sample-tag"))
+  try {
+    const info = call("inspect_pricing", { pricing: "24清单.mbgx", requiredEdition: "2024" })
+    assert.ok("format" in info)
+    assert.equal(info.format, "i20-template")
+    assert.equal(info.templateHint, "2013")
+    assert.equal(info.editionCheck, "unconfirmed")
+    assert.equal(info.canWrite, false)
+    const setup = call("setup_workspace", { files: ["24清单.mbgx"] })
+    assert.equal(setup.pricing[0].templateHint, "2013")
+    assert.equal(setup.takeoff.length, 0)
+  } finally {
+    unlinkSync(path)
+  }
+})
+
+test("按单位工程复核分项、措施末级金额及汇总行，不重复计入其中项", t => {
+  const { call } = sample(t, exchange(undefined, undefined, fees))
+  const noSummary = call("query_pricing", target)
+  assert.equal(noSummary.fees, undefined)
+  const result = call("query_pricing", { ...target, includeFees: true, search: "不存在" })
+  assert.equal(result.count, 0)
+  assert.equal(result.totals.lineSum, 160)
+  const table = result.fees
+  assert.ok(table)
+  assert.equal(table.fixed?.items, 2)
+  assert.equal(table.fixed?.difference, 0)
+  assert.equal(table.measured?.lineSum, 10.1)
+  assert.equal(table.formulasChecked, 4)
+  assert.equal(table.taxRowsChecked, 1)
+  const tax = table.rows.find(row => row.symbol === "T")
+  assert.equal(tax?.taxDifference, 0)
+  assert.equal(tax?.calculated, null)
+  assert.equal(tax?.rate, 3)
+  assert.equal(table.rows.at(-1)?.calculated, 183.44)
+  assert.equal(table.rows.at(-1)?.difference, 0)
+})
+
+test("费用缺数、分币差异与重复行变量分别反馈", t => {
+  const changes = fees.replace('综合合价="3.08"', "").replace('金额="183.44"', '金额="183.46"')
+    .replace('行变量="T" 金额="5.34"', '行变量="T" 金额="5.33"')
+  const { file, call } = sample(t, exchange(undefined, undefined, changes))
+  const args = { ...target, includeFees: true }
+  const table = call("query_pricing", args).fees
+  assert.ok(table)
+  assert.equal(table.measured?.difference, null)
+  assert.equal(table.measured?.missingTotals, 1)
+  assert.equal(table.rows.at(-1)?.difference, -0.02)
+  assert.equal(table.rows.find(row => row.symbol === "T")?.taxDifference, -0.01)
+  writeFileSync(file, exchange(undefined, undefined, fees.replace('行变量="F"', '行变量="B"')))
+  assert.throws(() => call("query_pricing", args), /重复/)
+  assert.equal(call("query_pricing", target).count, 1)
 })

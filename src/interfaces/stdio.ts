@@ -42,7 +42,7 @@ export function serve(tools: readonly { name: string }[], call: (name: string, a
           result: {
             protocolVersion: version,
             capabilities: { tools: {} },
-            serverInfo: { name: "reinforced-concrete", version: "0.5.0" },
+            serverInfo: { name: "reinforced-concrete", version: "0.6.0" },
           },
         }
       case "ping":

@@ -129,7 +129,7 @@ $env:SITE_PYTHON = "D:/Takeoff/Reader/Scripts/python.exe"
 
 ## 单独读取云计价资料
 
-把 i20 备份或从计价软件导出的 CJZ 放进本地工作目录。无需启动算量软件。只读查询用 Node.js 即可。原件与副本分目录时，可在配置顶层的 `pricing` 数组登记 `id`、相对路径 `file` 和 `sha256`，之后用 `id` 查询。
+把 i20 本地模板、工程备份或从计价软件导出的 CJZ 放进本地工作目录。无需启动算量软件。只读查询用 Node.js 即可。原件与副本分目录时，可在配置顶层的 `pricing` 数组登记 `id`、相对路径 `file` 和 `sha256`，之后用 `id` 查询。
 
 ```powershell
 $entry = @("dist/ruler.js", "--projects", "D:/Takeoff/Working")
@@ -144,13 +144,17 @@ $info.units.items | Format-Table building,name,id
 
 ```powershell
 $unit = @{ pricing = $ref.pricing; unitId = "A1"; expectedSha256 = $info.sha256 }
-$unit | ConvertTo-Json -Compress | node @entry call query_pricing -
+$detail = $unit + @{ includeFees = $true }
+$bill = $detail | ConvertTo-Json -Compress | node @entry call query_pricing - | ConvertFrom-Json
+$bill.totals
+$bill.fees.rows | Format-Table symbol,name,amount,calculated,difference,taxDifference
 $unit.requiredEdition = "2024"
 $unit | ConvertTo-Json -Compress | node @entry --profile D:/Takeoff/profile.json call reconcile_pricing -
 ```
 
-- `inspect_pricing` 读取普通未加密 ZIP 容器。对可识别的 i20 备份（YBKX）和同结构的 iYST，仅查看产品、文档版本和模板年份提示。`templateHint` 只来自模板名，清单版本仍为 `unconfirmed`。原生价格明细和写入暂未开放。
+- `inspect_pricing` 读取普通未加密 ZIP 容器。对可识别的 i20 备份（YBKX）、模板（MBGX）和同结构的 iYST，仅查看产品、文档版本和模板年份提示。`templateHint` 只取文件内部登记的模板名，清单版本仍为 `unconfirmed`。原生价格明细和写入暂未开放。
 - `query_pricing` 读取 UTF-8 CJZ 中指定单位工程的分部分项清单。按 `code` 精确查询，或用 `search` 查特征。`totals` 对应整个单位工程的分部分项，不含措施。各行综合合价均精确到分时，`difference` 为逐项合计减文件小计。空值保留为 `null`，取费基数不作单价。
+- `includeFees: true` 另读单位工程费用表。`fees.measured` 是单价措施，`fees.fixed` 是总价措施，两者只累计末级措施项目。`fees.safety` 单列供核对，已包含在总价措施中。`fees.rows` 按文件原有行变量保留金额、费率和计算式。仅复算有明确来源的加法，`difference` 为复算值减汇总金额。`taxDifference` 为规费和税金表同变量金额减汇总金额。缺数、含费率或未知基数的公式不作推算，空差额表示该项未核到。费用表的读取与清单行检索、分页互相独立。
 - `reconcile_pricing` 按完整编码核对本机 `bill` 中的名称、单位、工程量和特征。可用 `trade`、`codes` 或 `pilotOnly` 限定本机清单。默认显示差异，`show` 取 `all` 查看全部对照，取 `extra` 查看交换文件中未配对的行。重复编码、不同位数的编码均不自动合并。`editionCheck` 单独反映清单年份，`flagged` 反映本机未决项。核对过程不回填价格。
 
 ## 50 个现场操作

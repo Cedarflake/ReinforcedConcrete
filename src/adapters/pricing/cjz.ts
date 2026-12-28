@@ -1,4 +1,4 @@
-import type { PricingReader, PricingRow, PricingUnit } from "../../contracts/pricing-file.js"
+import type { FeeSheet, Measures, PricingReader, PricingRow, PricingUnit } from "../../contracts/pricing-file.js"
 import { ruleEdition } from "../../domain/rules.js"
 import { ensure, mib } from "../binary.js"
 import type { ReadArchive } from "../read-archive.js"
@@ -30,7 +30,41 @@ function decimal(root: Element, name: string) {
   return Number(value)
 }
 
-function unitBill(archive: ReadArchive, unit: PricingUnit) {
+function optional(root: Element | undefined, name: string) {
+  if (!root) return
+  const list = children(root, name)
+  ensure(list.length < 2, "单位工程存在重复费用表")
+  return list[0]
+}
+
+function measureTable(table?: Element): Measures | undefined {
+  if (!table) return
+  const entries = Array.from(table.getElementsByTagNameNS("*", "措施清单项目"))
+  const amounts = entries.filter(row => !row.getElementsByTagNameNS("*", "措施清单项目").length)
+    .map(row => decimal(row, "综合合价"))
+  return { declared: decimal(table, "合计"), amounts }
+}
+
+function readFees(root: Element): FeeSheet | undefined {
+  const summary = optional(root, "单位工程造价汇总")
+  const measures = optional(root, "措施项目清单")
+  const taxes = optional(root, "规费和税金清单")
+  const other = optional(root, "其他项目清单")
+  if (!summary && !measures && !taxes && !other) return
+  const fixed = optional(measures, "总价措施清单表")
+  const lines = (summary ? children(summary, "单位工程造价行") : []).map(row => ({
+    symbol: required(row, "行变量"), name: required(row, "项目名称"), expression: attribute(row, "计算公式", 500),
+    amount: decimal(row, "金额"), rate: decimal(row, "费率"),
+  }))
+  const taxRows = (taxes ? children(taxes, "规费税金费用项") : []).map(row => ({
+    symbol: required(row, "行变量"), amount: decimal(row, "金额"),
+  }))
+  ensure(lines.length <= 300 && taxRows.length <= 300, "单位工程的费用行过多")
+  return { lines, taxRows, fixed: measureTable(fixed), measured: measureTable(optional(measures, "单价措施清单表")),
+    safety: fixed ? decimal(fixed, "安全文明施工费") : null, other: other ? decimal(other, "合计") : null }
+}
+
+function unitBill(archive: ReadArchive, unit: PricingUnit, includeFees?: boolean) {
   const root = readXml(archive, unit.id, "单位工程")
   const parts = child(root, "分部分项清单")
   const declared = decimal(parts, "合计")
@@ -58,7 +92,7 @@ function unitBill(archive: ReadArchive, unit: PricingUnit) {
   collect(parts, "", 0)
   ensure(rows.length === parts.getElementsByTagNameNS("*", "清单项目").length,
     "交换文件有未识别的清单分组，请核对数据结构")
-  return { unit, declared, rows }
+  return { unit, declared, rows, fees: includeFees ? readFees(root) : undefined }
 }
 
 export function cjzReader(archive: ReadArchive): PricingReader {
@@ -85,10 +119,10 @@ export function cjzReader(archive: ReadArchive): PricingReader {
     header: { format: "cjz", version: required(root, "版本号"), standard: attribute(root, "标准名称"),
       listRule, rateRule: attribute(root, "定额计价规则"), edition: ruleEdition(listRule), units,
       canReadItems: true, canWrite: false },
-    bill(unitId) {
+    bill(unitId, includeFees) {
       const unit = units.find(entry => entry.id === unitId)
       ensure(unit, "请按工程目录指定唯一单位工程编号")
-      return unitBill(archive, unit)
+      return unitBill(archive, unit, includeFees)
     },
   }
 }
