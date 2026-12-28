@@ -4,23 +4,13 @@ import { deflateSync, inflateSync } from "node:zlib"
 import iconv from "iconv-lite"
 
 import type { Point } from "../../contracts/model.js"
+import { mib, join, ensure, span, word } from "../binary.js"
 
-export const mib = 1024 * 1024
+export { mib, join, UnknownLayout, ensure, span, word } from "../binary.js"
+
 export const empty = Buffer.alloc(0)
-export const join = (...parts: Uint8Array[]) => Buffer.concat(parts)
-export class UnknownLayout extends Error {}
-export function ensure(value: unknown, message: string): asserts value {
-  if (!value) throw new UnknownLayout(message)
-}
-
-export function span(bytes: Buffer, offset: number, length: number) {
-  ensure(Number.isSafeInteger(offset) && Number.isSafeInteger(length) &&
-    offset >= 0 && length >= 0 && offset + length <= bytes.length, "工程记录长度不匹配")
-  return bytes.subarray(offset, offset + length)
-}
 
 export const int = (b: Buffer, p: number) => span(b, p, 4).readInt32LE()
-export const word = (b: Buffer, p: number) => span(b, p, 2).readUInt16LE()
 export function real(b: Buffer, p: number) {
   const value = span(b, p, 8).readDoubleLE()
   ensure(Number.isFinite(value) && Math.abs(value) <= 1e10, "坐标或数量值超出范围")

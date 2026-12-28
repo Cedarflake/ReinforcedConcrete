@@ -6,6 +6,7 @@ import { drawingOperations } from "./drawings.js"
 import { measureOperations } from "./measure.js"
 import { modelOperations } from "./models.js"
 import { pricingOperations } from "./pricing.js"
+import { pricingFileOperations } from "./pricing-files.js"
 import { reportOperations } from "./reports.js"
 import { routeOperations } from "./routes.js"
 import { site } from "./site.js"
@@ -18,6 +19,7 @@ export function createWorkspace(ports: SitePorts) {
     ...modelOperations(current),
     ...routeOperations(current),
     ...pricingOperations(current),
+    ...pricingFileOperations(current),
     ...reportOperations(current),
     ...auditOperations(current),
     ...deliveryOperations(current),

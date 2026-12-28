@@ -1,6 +1,6 @@
 {
   "name": "reinforced-concrete",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -46,6 +46,7 @@
     "pnpm",
     "quantity-takeoff",
     "typescript",
-    "iaz"
+    "iaz",
+    "cjz"
   ]
 }

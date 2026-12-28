@@ -158,7 +158,8 @@ test("启动时才接入本机扩展，重名中止，标准流保留图像与�
   await assert.rejects(withExtension(server(), path("duplicate.mjs")), /冲突/)
   await assert.rejects(withExtension(server(), "extension.mjs"))
   const runtime = await openTools({ projects: root, extension: path("extension.mjs") })
-  assert.equal(runtime.tools.length, 63)
+  const expected = [...(await openTools()).tools.map(t => t.name), "show_area"].sort()
+  assert.deepEqual(runtime.tools.map(t => t.name).sort(), expected)
   assert.deepEqual(runtime.call("inspect_project", { file }), server().call("inspect_project", { file }))
   assert.throws(() => runtime.call("unregistered", {}))
   const requests = [
@@ -176,7 +177,7 @@ test("启动时才接入本机扩展，重名中止，标准流保留图像与�
   const response = child.stdout.trim().split("\n").map(line =>
     z.object({ result: z.record(z.string(), z.unknown()) }).parse(JSON.parse(line)).result)
   assert.equal(response.length, requests.length)
-  assert.equal(z.array(z.unknown()).parse(response[1].tools).length, 63)
+  assert.deepEqual(z.array(z.object({ name: z.string() })).parse(response[1].tools).map(t => t.name).sort(), expected)
   assert.deepEqual(response[2].structuredContent, { ok: true })
   const extensionResult = await runtime.call("show_area", {})
   assert.ok("metadata" in extensionResult)

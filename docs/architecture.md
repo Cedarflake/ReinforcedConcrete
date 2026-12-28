@@ -72,7 +72,7 @@ node dist/ruler.js diff examples/site.json copy.json
 | [adapters](../src/adapters) | 工程格式、样例、文件系统、扩展和指纹 | 更换数据源或保存方式 |
 | [interfaces](../src/interfaces) | 命令行、标准流和离线页面呈现 | 增加交互入口 |
 
-持续交互可用 `node dist/ruler.js --stdio`。进程从标准输入按行接收 JSON，向标准输出逐行返回结果。[会话用例](../src/application/session.ts) 和[工程用例](../src/application/projects.ts) 各提供 8 个操作。[现场操作](../src/application/workspace.ts)提供 46 个，合计 62 个。参数和工具说明与实现放在一起。以下是[班组练习](../src/application/practice.ts)的调用顺序。
+持续交互可用 `node dist/ruler.js --stdio`。进程从标准输入按行接收 JSON，向标准输出逐行返回结果。[会话用例](../src/application/session.ts) 和[工程用例](../src/application/projects.ts) 各提供 8 个操作。[现场操作](../src/application/workspace.ts)提供 49 个，合计 65 个。参数和工具说明与实现放在一起。以下是[班组练习](../src/application/practice.ts)的调用顺序。
 
 1. 用 `open_example` 打开样例，或用 `open_model` 传入完整底稿。保存返回的版本号。
 2. 用 `locate_lines` 查一条线路，用 `check_report` 对表。结果较多时按 `nextOffset` 翻页。

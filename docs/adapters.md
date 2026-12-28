@@ -12,9 +12,13 @@
 
 [JSON 适配器](../src/adapters/json.ts) 是一个较短的示例。[安装算量适配器](../src/adapters/iaz) 将文件目录、共享明细、图形、计量关联、通风节点和工程重组分开处理。`test/support/fixture.ts` 只构造测试需要的最小数据结构。兼容性验收还需要在使用者本地，用真实软件保存的工程独立核对。
 
+## 接入计价资料
+
+[计价端口](../src/contracts/pricing-file.ts)单独提供目录和单位工程清单读取。算量工程的图形修改仍由 `FormatAdapter` 处理。[计价适配器](../src/adapters/pricing)按文件类型选择读取器，和安装算量共用只读 ZIP 校验。i20 原生文件只核对版本及模板提示，CJZ 按目录中的文件编号读取清单。两种读取器均未提供落盘操作。[核对规则](../src/domain/pricing-check.ts)按完整编码匹配并复核分部分项小计。
+
 ## 登记本机资料
 
-62 个工具都在仓库内注册。不同项目的图源、预设、工程版本、清单、台账和报表通过 [JSON 配置](workspace.md)传入。`--profile` 使用数据文件。图纸与表格读写由 [SitePorts](../src/contracts/site-ports.ts) 提供，依赖可替换。安装算量适配器支持按需传入标定样本，缺失时保留基础的工程文件操作。
+65 个工具都在仓库内注册。不同项目的图源、预设、工程版本、清单、台账和报表通过 [JSON 配置](workspace.md)传入。`--profile` 使用数据文件。图纸与表格读写由 [SitePorts](../src/contracts/site-ports.ts) 提供，依赖可替换。安装算量适配器支持按需传入标定样本，缺失时保留基础的工程文件操作。
 
 ## 只在本机增加专用操作
 

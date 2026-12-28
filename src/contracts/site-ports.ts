@@ -1,3 +1,4 @@
+import type { PricingReader } from "./pricing-file.js"
 import type { FormatAdapter, Workspace } from "./ports.js"
 import type { Marker, PointGroup, SiteProfile, Source } from "./site.js"
 
@@ -25,6 +26,7 @@ export interface SitePorts {
   labels(input: Uint8Array, entry: Source): Marker[]
   mark(input: Uint8Array, entry: Source, groups: PointGroup[]): Uint8Array
   table(data: Uint8Array, file: string, sheet?: string): unknown
+  pricing(input: Uint8Array, file: string): PricingReader
   workbook(tables: SheetData[]): Uint8Array
 }
 

@@ -1,6 +1,6 @@
 # 把自己的工程交给工具
 
-构建后默认提供 62 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 46 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
+构建后默认提供 65 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 49 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
 
 ## 先试一间检修间
 
@@ -80,7 +80,33 @@ $env:SITE_PYTHON = "D:/Takeoff/Reader/Scripts/python.exe"
 
 给长期运行的客户端配置同名环境变量。没有指定时使用 `python`。PDF 要有可提取的表格，纯扫描件可先在本机导出成 XLSX。工具不调用在线计价或识图服务。
 
-## 46 个现场操作
+## 单独读取云计价资料
+
+把 i20 备份或从计价软件导出的 CJZ 放进本地工作目录。无需启动算量软件。只读查询用 Node.js 即可。原件与副本分目录时，可在配置顶层的 `pricing` 数组登记 `id`、相对路径 `file` 和 `sha256`，之后用 `id` 查询。
+
+```powershell
+$entry = @("dist/ruler.js", "--projects", "D:/Takeoff/Working")
+node @entry call inspect_pricing
+$ref = @{ pricing = "bid.CJZ"; requiredEdition = "2024" }
+$info = $ref | ConvertTo-Json -Compress | node @entry call inspect_pricing - | ConvertFrom-Json
+$info.editionCheck
+$info.units.items | Format-Table building,name,id
+```
+
+按单项工程和单位工程一起选行。同名专业可能分属不同楼栋。目录有下一页时，把 `units.nextOffset` 作为 `offset` 再查。以下以编号 `A1` 为例，换成上一步看到的编号。
+
+```powershell
+$unit = @{ pricing = $ref.pricing; unitId = "A1"; expectedSha256 = $info.sha256 }
+$unit | ConvertTo-Json -Compress | node @entry call query_pricing -
+$unit.requiredEdition = "2024"
+$unit | ConvertTo-Json -Compress | node @entry --profile D:/Takeoff/profile.json call reconcile_pricing -
+```
+
+- `inspect_pricing` 读取普通未加密 ZIP 容器。对可识别的 i20 备份（YBKX）和同结构的 iYST，仅查看产品、文档版本和模板年份提示。`templateHint` 只来自模板名，清单版本仍为 `unconfirmed`。原生价格明细和写入暂未开放。
+- `query_pricing` 读取 UTF-8 CJZ 中指定单位工程的分部分项清单。按 `code` 精确查询，或用 `search` 查特征。`totals` 对应整个单位工程的分部分项，不含措施。各行综合合价均精确到分时，`difference` 为逐项合计减文件小计。空值保留为 `null`，取费基数不作单价。
+- `reconcile_pricing` 按完整编码核对本机 `bill` 中的名称、单位、工程量和特征。可用 `trade`、`codes` 或 `pilotOnly` 限定本机清单。默认显示差异，`show` 取 `all` 查看全部对照，取 `extra` 查看交换文件中未配对的行。重复编码、不同位数的编码均不自动合并。`editionCheck` 单独反映清单年份，`flagged` 反映本机未决项。核对过程不回填价格。
+
+## 49 个现场操作
 
 另有 [8 个会话操作](architecture.md#端口与适配器)和 [8 个工程文件操作](projects.md#接到-mcp-客户端)。用 `node dist/ruler.js tools` 查看完整的参数约束、读写标记和简要说明。
 
@@ -98,6 +124,7 @@ $env:SITE_PYTHON = "D:/Takeoff/Reader/Scripts/python.exe"
 | 同一副本按楼层处理两类管线 | `plan_hvac_floors`、`apply_hvac_floors` |
 | 清单、原图定位与立管 | `build_boq`、`audit_quantities`、`evidence_index`、`measure_risers` |
 | 查定额、换算基价、准备试导入表 | `query_quota`、`map_quota`、`prepare_i20_import`、`reconcile_boq` |
+| 计价版本、交换文件明细与核对 | `inspect_pricing`、`query_pricing`、`reconcile_pricing` |
 | 工程量报表与交付检查 | `list_reports`、`reconcile_report`、`check_delivery` |
 
 ### 读图与扣减

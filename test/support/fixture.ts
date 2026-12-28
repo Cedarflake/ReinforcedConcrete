@@ -3,7 +3,7 @@ import { crc32, deflateSync } from "node:zlib"
 import { encode, floats, ints, join, newId, text, u16 } from "../../src/adapters/iaz/codec.js"
 import { documentStream, mainStream } from "../../src/adapters/iaz/quantities.js"
 
-function archive(files: Map<string, Buffer>) {
+export function archive(files: Map<string, Buffer>) {
   let offset = 0
   const content: Buffer[] = [], directory: Buffer[] = []
   for (const [key, data] of files) {

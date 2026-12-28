@@ -113,6 +113,7 @@ export const reportItem = z.strictObject({
   expression: z.string().optional(), multiplier: z.number().optional(), row: integer(1, 1000000).optional(), summary: z.boolean().optional(),
 })
 export const sourceProfile = z.strictObject({
+  pricing: z.array(z.strictObject({ id: key, file: fileRef, sha256: fingerprint })).max(256).default([]),
   inputs: z.array(pinned).max(256).default([]),
   importHeaders: z.array(z.strictObject({ sheet: text(31), values: z.array(text(120)).min(1).max(100) })).length(3).optional(),
   version: z.literal(1), root: text(512).optional(), title: sheet.optional(),
