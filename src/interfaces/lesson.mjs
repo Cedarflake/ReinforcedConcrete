@@ -183,7 +183,7 @@ export function lessonPage(data) {
   <div class="actions"><button id="prev">←　上一步</button><button id="next">下一步　→</button></div>
 </article>
 </div>
-<footer>虚构练习，尺寸仅用于演示。净长分段取至厘米，分组后按楼层展开。点击南窗或上方步骤查看数量变化。</footer>
+<footer>点击南窗或上方步骤查看数量变化。</footer>
 </main>
 <script type="application/json" id="example">${snapshot}</script>
 <script>(${installLesson.toString()})()</script>
