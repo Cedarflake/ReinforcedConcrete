@@ -1,0 +1,47 @@
+import { z } from "zod"
+
+export const text = (max: number) => z.string().min(1).max(max)
+  .regex(/^[^\u0000-\u001f\u007f]+$/u).refine(s => s.isWellFormed() && s.trim() === s)
+export const integer = (min: number, max: number) => z.int().min(min).max(max)
+export const id = text(48)
+export const sheet = text(256)
+export const group = text(120)
+export const kind = z.enum(["pipe", "duct"])
+const coord = z.number().min(-1e8).max(1e8)
+const point = z.tuple([coord, coord])
+const dim = integer(1, 50000)
+export const section = z.tuple([dim, dim])
+const distance = z.number().min(0).max(1e9)
+
+export const segment = z.strictObject({
+  id, sheet, group, kind, diameter: dim.optional(), size: section.optional(),
+  repeat: integer(1, 500).optional(), from: point, to: point, center: point.optional(),
+  sweep: z.number().gt(-360).lt(360).optional(),
+  cuts: z.array(z.tuple([distance, distance])).max(32).optional(),
+})
+const report = z.strictObject({
+  sheet, kind, spec: text(32), quantity: z.number().min(0).max(1e10), unit: z.enum(["m", "m²"]),
+})
+export const project = z.strictObject({
+  title: text(80), segments: z.array(segment).max(1200), report: z.array(report).max(1200).optional(),
+})
+
+export const edits = {
+  add: z.array(segment).min(1).max(300).optional(),
+  replace: z.array(segment).min(1).max(300).optional(),
+  remove: z.array(id).min(1).max(300).optional(),
+}
+const change = z.strictObject(edits)
+export type Point = z.output<typeof point>
+export type Segment = z.output<typeof segment>
+export type ReportRow = z.output<typeof report>
+export type Model = z.output<typeof project>
+export type LineChanges = z.output<typeof change>
+export type LineKind = Segment["kind"]
+
+export function checked<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+  const result = schema.safeParse(value)
+  if (result.success) return result.data
+  const path = result.error.issues[0]?.path.join(".")
+  throw new Error((path || "输入") + " 格式或范围不正确")
+}

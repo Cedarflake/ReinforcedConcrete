@@ -49,8 +49,8 @@ blockquote{font-size:18px;line-height:1.72;font-weight:bold;margin:0 0 10px -.5e
 .result strong{font:700 clamp(35px,3vw,43px)/1.35 var(--mono);display:block;padding:9px 14px 4px;color:var(--red);letter-spacing:-.04em}
 .result small{font-size:21px;color:var(--ink)}#calc{font:15px/1.5 var(--mono);padding:0 14px 11px;overflow-wrap:anywhere}
 #stamp{position:absolute;right:15px;top:43px;font:800 23px/1.2 KaiTi,"STKaiti",serif;letter-spacing:.13em;transform:rotate(-9deg);color:var(--red);opacity:.87;border:3px double currentColor;padding:5px 4px 4px 7px}
-.actions{display:flex;gap:14px;justify-content:space-between;margin-top:20px}
-.actions button{background:transparent;border:1px solid #818b82;padding:9px 18px;font-weight:bold}
+.actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;margin-top:20px}
+.actions button{white-space:nowrap;background:transparent;border:1px solid #818b82;padding:9px 18px;font-weight:bold}
 .actions button:disabled{opacity:.45;cursor:default}#next{background:var(--yellow);border:1px solid #313a36;box-shadow:2px 2px #263630}
 #next:hover{background:#ffcb59}#next:active{box-shadow:none;transform:translate(2px,2px)}
 footer{display:flex;align-items:center;gap:10px;color:#455152;font-size:14px;padding:17px 0 30px}footer:before{content:"";width:33px;height:8px;flex:none;background:repeating-linear-gradient(-55deg,#243337 0 5px,var(--yellow) 5px 10px)}
@@ -64,7 +64,7 @@ figure{padding:7px}figcaption,.strip{padding:7px 9px}figcaption strong{font-size
 article{padding:15px 16px 19px 28px}article:before{left:5px}.ticket{padding-bottom:5px}.ticket strong{font-size:15px}.ticket b{font-size:12px}
 .details{font-size:12px;margin-bottom:12px}.details div{padding:6px 0;gap:6px}.details div+div{padding-left:10px}h2{font-size:22px;margin-bottom:8px}blockquote{font-size:16px;margin-bottom:6px}
 #stamp{right:12px;top:45px;font-size:20px}#calc{font-size:13px}#text{margin-bottom:14px}.actions{margin-top:14px}footer{font-size:12px}}
-@media(max-width:410px){.crane{height:82px;right:-138px;mask-image:linear-gradient(90deg,transparent 0%,#000 20%)}nav button{font-size:13px}.eyebrow{font-size:10px}.actions button{padding:8px 12px}}
+@media(max-width:410px){.crane{height:82px;right:-138px;mask-image:linear-gradient(90deg,transparent 0%,#000 20%)}nav button{font-size:13px}.eyebrow{font-size:10px}.actions{gap:8px}.actions button{font-size:14px;padding:10px 9px}}
 @media print{nav,.actions,footer{display:none}body{background:white}header .wrap{height:100px}.wrap{width:100%}*{print-color-adjust:exact}.work{box-shadow:none;grid-template-columns:1.35fr 1fr}article{padding:18px 16px 18px 26px}#drawing{min-height:330px}header,.work{break-inside:avoid}}</style>
 </head>
 <body>
@@ -152,80 +152,82 @@ article{padding:15px 16px 19px 28px}article:before{left:5px}.ticket{padding-bott
 </div>
 <footer>点图上南窗那趟管，或沿核对单逐步查量。</footer>
 </main>
-<script type="application/json" id="example">{"original":{"version":"4bec10a810dfe66f","title":"二标段安装班组","segments":6,"totals":{"duct":{"unit":"m²","segments":3,"repeated":9,"quantity":15.44,"geometry":15.42743339},"pipe":{"unit":"m","segments":3,"repeated":3,"quantity":3.79,"geometry":3.7896}},"groups":[{"sheet":"L3","kind":"duct","spec":"500×250","unit":"m²","repeat":3,"count":3,"geometry":15.42743339,"singleUnrounded":5.145,"single":5.15,"quantity":15.44},{"sheet":"L2","kind":"pipe","spec":"DN25","unit":"m","repeat":1,"count":3,"geometry":3.7896,"singleUnrounded":3.79,"single":3.79,"quantity":3.79}]},"south":{"version":"4bec10a810dfe66f","count":2,"items":[{"diameter":25,"from":[0,0],"group":"南窗","id":"S1","kind":"pipe","sheet":"L2","to":[306.8,0],"spec":"DN25","unit":"m","repeat":1,"grossMm":306.8,"deductedMm":0,"netMm":306.8,"storedM":0.31,"single":0.31,"piecesM":[0.31]},{"diameter":25,"from":[306.8,0],"group":"南窗","id":"S2","kind":"pipe","sheet":"L2","to":[306.8,851.4],"spec":"DN25","unit":"m","repeat":1,"grossMm":851.4,"deductedMm":0,"netMm":851.4,"storedM":0.85,"single":0.85,"piecesM":[0.85]}],"nextOffset":null,"groups":[{"sheet":"L2","kind":"pipe","spec":"DN25","unit":"m","repeat":1,"count":3,"geometry":3.7896,"singleUnrounded":3.79,"single":3.79,"quantity":3.79,"selectedSingle":1.16}]},"copy":{"version":"7cd1cce10caca76a","title":"二标段安装班组","segments":4,"totals":{"duct":{"unit":"m²","segments":3,"repeated":9,"quantity":15.44,"geometry":15.42743339},"pipe":{"unit":"m","segments":1,"repeated":1,"quantity":2.63,"geometry":2.6314}},"groups":[{"sheet":"L3","kind":"duct","spec":"500×250","unit":"m²","repeat":3,"count":3,"geometry":15.42743339,"singleUnrounded":5.145,"single":5.15,"quantity":15.44},{"sheet":"L2","kind":"pipe","spec":"DN25","unit":"m","repeat":1,"count":1,"geometry":2.6314,"singleUnrounded":2.63,"single":2.63,"quantity":2.63}],"parent":"4bec10a810dfe66f"},"diff":{"before":"4bec10a810dfe66f","after":"7cd1cce10caca76a","counts":{"added":0,"removed":2,"modified":0,"unchanged":4},"groups":[{"sheet":"L2","kind":"pipe","spec":"DN25","unit":"m","before":3.79,"after":2.63,"delta":-1.16}],"count":2,"items":[{"id":"S1","status":"removed","before":{"diameter":25,"from":[0,0],"group":"南窗","id":"S1","kind":"pipe","sheet":"L2","to":[306.8,0],"spec":"DN25","unit":"m","repeat":1,"grossMm":306.8,"deductedMm":0,"netMm":306.8,"storedM":0.31,"single":0.31,"piecesM":[0.31]},"after":null},{"id":"S2","status":"removed","before":{"diameter":25,"from":[306.8,0],"group":"南窗","id":"S2","kind":"pipe","sheet":"L2","to":[306.8,851.4],"spec":"DN25","unit":"m","repeat":1,"grossMm":851.4,"deductedMm":0,"netMm":851.4,"storedM":0.85,"single":0.85,"piecesM":[0.85]},"after":null}],"nextOffset":null},"restore":{"planId":"c16c4bd202ea4c5c3632d12a724e749f437acd92f5f980f3aa0ff58f4d177a3a","before":"7cd1cce10caca76a","proposed":"4bec10a810dfe66f","counts":{"added":2,"removed":0,"modified":0,"unchanged":4},"groups":[{"sheet":"L2","kind":"pipe","spec":"DN25","unit":"m","before":2.63,"after":3.79,"delta":1.16}]},"final":{"version":"4bec10a810dfe66f","title":"二标段安装班组","segments":6,"totals":{"duct":{"unit":"m²","segments":3,"repeated":9,"quantity":15.44,"geometry":15.42743339},"pipe":{"unit":"m","segments":3,"repeated":3,"quantity":3.79,"geometry":3.7896}},"groups":[{"sheet":"L3","kind":"duct","spec":"500×250","unit":"m²","repeat":3,"count":3,"geometry":15.42743339,"singleUnrounded":5.145,"single":5.15,"quantity":15.44},{"sheet":"L2","kind":"pipe","spec":"DN25","unit":"m","repeat":1,"count":3,"geometry":3.7896,"singleUnrounded":3.79,"single":3.79,"quantity":3.79}],"parent":"7cd1cce10caca76a"},"check":{"before":"4bec10a810dfe66f","after":"4bec10a810dfe66f","counts":{"added":0,"removed":0,"modified":0,"unchanged":6},"groups":[],"count":0,"items":[],"nextOffset":null},"ducts":{"version":"4bec10a810dfe66f","count":3,"items":[{"from":[0,0],"group":"展架","id":"D1","kind":"duct","repeat":3,"sheet":"L3","size":[500,250],"to":[1800,0],"spec":"500×250","unit":"m²","grossMm":1800,"deductedMm":0,"netMm":1800,"storedM":1.8,"single":2.7,"piecesM":[1.8]},{"center":[1800,400],"from":[1800,0],"group":"展架","id":"D2","kind":"duct","repeat":3,"sheet":"L3","size":[500,250],"sweep":90,"to":[2200,400],"spec":"500×250","unit":"m²","grossMm":628.31853072,"deductedMm":0,"netMm":628.31853072,"storedM":0.63,"single":0.945,"piecesM":[0.63]},{"from":[2200,400],"group":"展架","id":"D3","kind":"duct","repeat":3,"sheet":"L3","size":[500,250],"to":[2200,1400],"spec":"500×250","unit":"m²","grossMm":1000,"deductedMm":0,"netMm":1000,"storedM":1,"single":1.5,"piecesM":[1]}],"nextOffset":null,"groups":[{"sheet":"L3","kind":"duct","spec":"500×250","unit":"m²","repeat":3,"count":3,"geometry":15.42743339,"singleUnrounded":5.145,"single":5.15,"quantity":15.44,"selectedSingle":5.145}]}}</script>
-<script>(function installLesson() {
-  const data = JSON.parse(document.getElementById("example").textContent)
-  const $ = id => document.getElementById(id)
-  const meter = n => n.toFixed(2)
-  const water = data.south.items, duct = data.ducts.groups[0]
-  const old = data.copy.totals.pipe.quantity
-  const total = data.original.totals.pipe.quantity
-  const missing = data.restore.groups[0].delta
-  const steps = [
-    {
-      title: "先翻底稿",
-      question: "程工，二楼冷凝水管我报三米七九，怎么到你这张单子上就剩两米六三？",
-      text: "底稿跟班组单上的总长一致。两张单子相差 " + meter(missing) + " 米，先把差额圈上。",
-      label: "二层 · DN25", value: total, unit: "m", calc: meter(total) + " − " + meter(old) + " = " + meter(missing) + " m",
-    }, {
-      title: "沿南窗查两截",
-      question: "找二层南窗那趟管。两截从哪儿起、到哪儿止，各取了多长？",
-      text: "出机口 " + water[0].netMm + " 毫米，转过去 " + water[1].netMm + " 毫米。每段按米取至两位，再相加。",
-      label: "南窗 · 两段合计", value: missing, unit: "m",
-      calc: water.map(row => meter(row.storedM)).join(" + ") + " = " + meter(missing) + " m",
-    }, {
-      title: "试算旧单",
-      question: "先别动原底稿。试算一下，把南窗这两截刨掉还剩多少？",
-      text: "只剩北窗那段。把试算另留一份，逐段对照，好查清还有没有别处跟着变。",
-      label: "试算副本 · 二层", value: old, unit: "m", calc: meter(total) + " − " + meter(missing) + " = " + meter(old) + " m",
-    }, {
-      title: "补回去，再比一次",
-      question: "把少的两截按原坐标放回去，跟最初那份对一遍。",
-      text: "试算少了 " + data.diff.counts.removed + " 段，补回后与原版相比还有 " + data.check.count + " 段差异。原版始终保留。",
-      label: "补回后的二层", value: data.final.totals.pipe.quantity, unit: "m",
-      calc: meter(old) + " + " + meter(missing) + " = " + meter(data.final.totals.pipe.quantity) + " m",
-    }, {
-      title: "再看楼上三层",
-      question: "一层显示 5.15 平方米，三层合计为什么是 15.44？",
-      text: "风管三段取值 " + data.ducts.items.map(row => meter(row.storedM)).join("、") + " 米，截面周长 1.50 米。用保留三位小数的单层面积乘层数。",
-      label: "矩形风管 · " + duct.spec, value: duct.quantity, unit: "m²",
-      calc: duct.singleUnrounded + " × " + duct.repeat + " = " + (duct.singleUnrounded * duct.repeat).toFixed(3) + " m²",
-    },
-  ]
-  const tabs = [...document.querySelectorAll("[data-step]")]
-  let page = 0
-  function draw(index) {
-    page = index
-    const step = steps[index]
-    for (const tab of tabs) {
-      const selected = +tab.dataset.step === index
-      tab.setAttribute("aria-pressed", String(selected))
+<script>(function installLesson(data) {
+    function $(id) {
+        const element = document.getElementById(id);
+        if (!element)
+            throw new Error("页面缺少 " + id);
+        return element;
     }
-    for (const key of ["title", "text", "label", "calc", "unit"]) $(key).textContent = step[key]
-    $("stamp").textContent = ["待核", "漏项", "旧单", "已核", "复算"][index]
-    $("pencil").textContent = ["", "漏 " + meter(missing) + " m", "旧单未列", "已补回", ""][index]
-    $("location").textContent = index === 4 ? "标准层" : "二层"
-    $("amount").textContent = meter(step.value)
-    $("question").textContent = "「" + step.question + "」"
-    $("current").textContent = "0" + (index + 1) + " / 05"
-    $("prev").disabled = index === 0
-    $("next").textContent = index === 4 ? "再走一遍" : "下一步　→"
-    $("water").style.display = index === 4 ? "none" : ""
-    $("duct").style.display = index !== 4 ? "none" : ""
-    $("sheet").textContent = index === 4 ? "L3　标准层新风" : "L2　二层冷凝水"
-    $("drawing").setAttribute("class", "step-" + index)
-    $("sum").textContent = step.label + "　" + meter(step.value) + " " + step.unit
-  }
-  $("prev").onclick = () => draw(Math.max(0, page - 1))
-  $("next").onclick = () => draw((page + 1) % 5)
-  for (const tab of tabs) tab.onclick = () => draw(+tab.dataset.step)
-  $("south").onclick = () => draw(1)
-  $("south").addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault()
-      draw(1)
+    const meter = (n) => n.toFixed(2);
+    const { total, old, missing, water, duct } = data;
+    const steps = [
+        {
+            title: "先翻底稿",
+            question: "你自己看嘛。二楼冷凝水管，我报的三米七九，你给我开两米六三。",
+            text: "底稿跟班组报的量对上了。老何手头那张单子少了 " + meter(missing) + " 米，少在哪儿？",
+            label: "二层 · DN25", value: total, unit: "m", calc: meter(total) + " − " + meter(old) + " = " + meter(missing) + " m",
+        }, {
+            title: "沿南窗查两截",
+            question: "找二层南窗那趟管。两截从哪儿起、到哪儿止，各取了多长？",
+            text: "出机口 " + water[0].netMm + " 毫米，转过去 " + water[1].netMm + " 毫米。每段按米取至两位，再相加。",
+            label: "南窗 · 两段合计", value: missing, unit: "m",
+            calc: water.map(row => meter(row.storedM)).join(" + ") + " = " + meter(missing) + " m",
+        }, {
+            title: "试算旧单",
+            question: "先别动原底稿。试算一下，把南窗这两截刨掉还剩多少？",
+            text: "只剩北窗那段。把试算另留一份，逐段对照，好查清还有没有别处跟着变。",
+            label: "试算副本 · 二层", value: old, unit: "m", calc: meter(total) + " − " + meter(missing) + " = " + meter(old) + " m",
+        }, {
+            title: "补回去，再比一次",
+            question: "行，就按这个存。存完再跟最初那份碰一遍，连拐弯的点位也得对上。",
+            text: "试算少了 " + data.removed + " 段，补回后与原版相比还有 " + data.differences + " 段差异。把礼拜三那张盖个「旧」字，别又拿错了。",
+            label: "补回后的二层", value: data.restored, unit: "m",
+            calc: meter(old) + " + " + meter(missing) + " = " + meter(data.restored) + " m",
+        }, {
+            title: "再看楼上三层",
+            question: "楼上那组风管，一层 5.15 平，三层该是 15.45 嘛。你这张新的啷个又只得 15.44 喃？",
+            text: "风管三段取值 " + duct.lengths.map(meter).join("、") + " 米，截面周长 1.50 米。用保留三位小数的单层面积乘层数。",
+            label: "矩形风管 · " + duct.spec, value: duct.quantity, unit: "m²",
+            calc: duct.singleUnrounded + " × " + duct.repeat + " = " + (duct.singleUnrounded * duct.repeat).toFixed(3) + " m²",
+        },
+    ];
+    const tabs = [...document.querySelectorAll("[data-step]")];
+    let page = 0;
+    function draw(index) {
+        page = index;
+        const step = steps[index];
+        for (const tab of tabs) {
+            const selected = Number(tab.dataset.step) === index;
+            tab.setAttribute("aria-pressed", String(selected));
+        }
+        for (const key of ["title", "text", "label", "calc", "unit"])
+            $(key).textContent = step[key];
+        $("stamp").textContent = ["待核", "漏项", "旧单", "已核", "复算"][index];
+        $("pencil").textContent = ["", "漏 " + meter(missing) + " m", "旧单未列", "已补回", ""][index];
+        $("location").textContent = index === 4 ? "标准层" : "二层";
+        $("amount").textContent = meter(step.value);
+        $("question").textContent = "「" + step.question + "」";
+        $("current").textContent = "0" + (index + 1) + " / 05";
+        $("prev").toggleAttribute("disabled", index === 0);
+        $("next").textContent = index === 4 ? "归零，再对一遍" : "下一步　→";
+        $("water").style.display = index === 4 ? "none" : "";
+        $("duct").style.display = index !== 4 ? "none" : "";
+        $("sheet").textContent = index === 4 ? "L3　标准层新风" : "L2　二层冷凝水";
+        $("drawing").setAttribute("class", "step-" + index);
+        $("sum").textContent = step.label + "　" + meter(step.value) + " " + step.unit;
     }
-  })
-  draw(0)
-})()</script>
+    $("prev").onclick = () => draw(Math.max(0, page - 1));
+    $("next").onclick = () => draw((page + 1) % 5);
+    for (const tab of tabs)
+        tab.onclick = () => draw(Number(tab.dataset.step));
+    $("south").onclick = () => draw(1);
+    $("south").addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            draw(1);
+        }
+    });
+    draw(0);
+})({"total":3.79,"old":2.63,"restored":3.79,"missing":1.16,"water":[{"netMm":306.8,"storedM":0.31},{"netMm":851.4,"storedM":0.85}],"removed":2,"differences":0,"duct":{"spec":"500×250","quantity":15.44,"singleUnrounded":5.145,"repeat":3,"lengths":[1.8,0.63,1]}})</script>
 </body></html>

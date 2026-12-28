@@ -1,3 +1,5 @@
+import type { Practice } from "../application/practice.js"
+
 const style = `:root{color-scheme:light;--ink:#202d31;--blue:#103b53;--yellow:#f7b42b;--red:#b33123;--paper:#fffdf1;--rule:#afb3a7;--mono:"Cascadia Mono",Consolas,monospace;font:16px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:var(--ink)}
 *{box-sizing:border-box}body,h1,h2,p,figure,blockquote,dd{margin:0}body{min-height:100vh;background:linear-gradient(116deg,#72766912 8%,transparent 44%,#9d97861d),repeating-linear-gradient(0deg,#fff2 0 1px,transparent 1px 4px),#dfded3}
 button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,[tabindex]:focus-visible{outline:3px solid #e68817;outline-offset:4px}.wrap{width:min(1180px,92%);margin:auto}
@@ -42,8 +44,8 @@ blockquote{font-size:18px;line-height:1.72;font-weight:bold;margin:0 0 10px -.5e
 .result strong{font:700 clamp(35px,3vw,43px)/1.35 var(--mono);display:block;padding:9px 14px 4px;color:var(--red);letter-spacing:-.04em}
 .result small{font-size:21px;color:var(--ink)}#calc{font:15px/1.5 var(--mono);padding:0 14px 11px;overflow-wrap:anywhere}
 #stamp{position:absolute;right:15px;top:43px;font:800 23px/1.2 KaiTi,"STKaiti",serif;letter-spacing:.13em;transform:rotate(-9deg);color:var(--red);opacity:.87;border:3px double currentColor;padding:5px 4px 4px 7px}
-.actions{display:flex;gap:14px;justify-content:space-between;margin-top:20px}
-.actions button{background:transparent;border:1px solid #818b82;padding:9px 18px;font-weight:bold}
+.actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;margin-top:20px}
+.actions button{white-space:nowrap;background:transparent;border:1px solid #818b82;padding:9px 18px;font-weight:bold}
 .actions button:disabled{opacity:.45;cursor:default}#next{background:var(--yellow);border:1px solid #313a36;box-shadow:2px 2px #263630}
 #next:hover{background:#ffcb59}#next:active{box-shadow:none;transform:translate(2px,2px)}
 footer{display:flex;align-items:center;gap:10px;color:#455152;font-size:14px;padding:17px 0 30px}footer:before{content:"";width:33px;height:8px;flex:none;background:repeating-linear-gradient(-55deg,#243337 0 5px,var(--yellow) 5px 10px)}
@@ -57,22 +59,36 @@ figure{padding:7px}figcaption,.strip{padding:7px 9px}figcaption strong{font-size
 article{padding:15px 16px 19px 28px}article:before{left:5px}.ticket{padding-bottom:5px}.ticket strong{font-size:15px}.ticket b{font-size:12px}
 .details{font-size:12px;margin-bottom:12px}.details div{padding:6px 0;gap:6px}.details div+div{padding-left:10px}h2{font-size:22px;margin-bottom:8px}blockquote{font-size:16px;margin-bottom:6px}
 #stamp{right:12px;top:45px;font-size:20px}#calc{font-size:13px}#text{margin-bottom:14px}.actions{margin-top:14px}footer{font-size:12px}}
-@media(max-width:410px){.crane{height:82px;right:-138px;mask-image:linear-gradient(90deg,transparent 0%,#000 20%)}nav button{font-size:13px}.eyebrow{font-size:10px}.actions button{padding:8px 12px}}
+@media(max-width:410px){.crane{height:82px;right:-138px;mask-image:linear-gradient(90deg,transparent 0%,#000 20%)}nav button{font-size:13px}.eyebrow{font-size:10px}.actions{gap:8px}.actions button{font-size:14px;padding:10px 9px}}
 @media print{nav,.actions,footer{display:none}body{background:white}header .wrap{height:100px}.wrap{width:100%}*{print-color-adjust:exact}.work{box-shadow:none;grid-template-columns:1.35fr 1fr}article{padding:18px 16px 18px 26px}#drawing{min-height:330px}header,.work{break-inside:avoid}}`
 
-function installLesson() {
-  const data = JSON.parse(document.getElementById("example").textContent)
-  const $ = id => document.getElementById(id)
-  const meter = n => n.toFixed(2)
-  const water = data.south.items, duct = data.ducts.groups[0]
-  const old = data.copy.totals.pipe.quantity
-  const total = data.original.totals.pipe.quantity
-  const missing = data.restore.groups[0].delta
+function lessonValues(data: Practice) {
+  const original = data.original.totals.pipe
+  const restored = data.final.totals.pipe
+  const copy = data.copy.totals.pipe
+  if (!original || !copy || !restored) throw new Error("请检查示例计算结果")
+  const { spec, quantity, singleUnrounded, repeat } = data.ducts.groups[0]
+  return {
+    total: original.quantity, old: copy.quantity, restored: restored.quantity, missing: data.restore.groups[0].delta,
+    water: data.south.items.map(({ netMm, storedM }) => ({ netMm, storedM })),
+    removed: data.diff.counts.removed, differences: data.check.count,
+    duct: { spec, quantity, singleUnrounded, repeat, lengths: data.ducts.items.map(row => row.storedM) },
+  }
+}
+
+function installLesson(data: ReturnType<typeof lessonValues>) {
+  function $(id: string) {
+    const element = document.getElementById(id)
+    if (!element) throw new Error("页面缺少 " + id)
+    return element
+  }
+  const meter = (n: number) => n.toFixed(2)
+  const { total, old, missing, water, duct } = data
   const steps = [
     {
       title: "先翻底稿",
-      question: "程工，二楼冷凝水管我报三米七九，怎么到你这张单子上就剩两米六三？",
-      text: "底稿跟班组单上的总长一致。两张单子相差 " + meter(missing) + " 米，先把差额圈上。",
+      question: "你自己看嘛。二楼冷凝水管，我报的三米七九，你给我开两米六三。",
+      text: "底稿跟班组报的量对上了。老何手头那张单子少了 " + meter(missing) + " 米，少在哪儿？",
       label: "二层 · DN25", value: total, unit: "m", calc: meter(total) + " − " + meter(old) + " = " + meter(missing) + " m",
     }, {
       title: "沿南窗查两截",
@@ -87,36 +103,36 @@ function installLesson() {
       label: "试算副本 · 二层", value: old, unit: "m", calc: meter(total) + " − " + meter(missing) + " = " + meter(old) + " m",
     }, {
       title: "补回去，再比一次",
-      question: "把少的两截按原坐标放回去，跟最初那份对一遍。",
-      text: "试算少了 " + data.diff.counts.removed + " 段，补回后与原版相比还有 " + data.check.count + " 段差异。原版始终保留。",
-      label: "补回后的二层", value: data.final.totals.pipe.quantity, unit: "m",
-      calc: meter(old) + " + " + meter(missing) + " = " + meter(data.final.totals.pipe.quantity) + " m",
+      question: "行，就按这个存。存完再跟最初那份碰一遍，连拐弯的点位也得对上。",
+      text: "试算少了 " + data.removed + " 段，补回后与原版相比还有 " + data.differences + " 段差异。把礼拜三那张盖个「旧」字，别又拿错了。",
+      label: "补回后的二层", value: data.restored, unit: "m",
+      calc: meter(old) + " + " + meter(missing) + " = " + meter(data.restored) + " m",
     }, {
       title: "再看楼上三层",
-      question: "一层显示 5.15 平方米，三层合计为什么是 15.44？",
-      text: "风管三段取值 " + data.ducts.items.map(row => meter(row.storedM)).join("、") + " 米，截面周长 1.50 米。用保留三位小数的单层面积乘层数。",
+      question: "楼上那组风管，一层 5.15 平，三层该是 15.45 嘛。你这张新的啷个又只得 15.44 喃？",
+      text: "风管三段取值 " + duct.lengths.map(meter).join("、") + " 米，截面周长 1.50 米。用保留三位小数的单层面积乘层数。",
       label: "矩形风管 · " + duct.spec, value: duct.quantity, unit: "m²",
       calc: duct.singleUnrounded + " × " + duct.repeat + " = " + (duct.singleUnrounded * duct.repeat).toFixed(3) + " m²",
     },
   ]
-  const tabs = [...document.querySelectorAll("[data-step]")]
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>("[data-step]")]
   let page = 0
-  function draw(index) {
+  function draw(index: number) {
     page = index
     const step = steps[index]
     for (const tab of tabs) {
-      const selected = +tab.dataset.step === index
+      const selected = Number(tab.dataset.step) === index
       tab.setAttribute("aria-pressed", String(selected))
     }
-    for (const key of ["title", "text", "label", "calc", "unit"]) $(key).textContent = step[key]
+    for (const key of ["title", "text", "label", "calc", "unit"] as const) $(key).textContent = step[key]
     $("stamp").textContent = ["待核", "漏项", "旧单", "已核", "复算"][index]
     $("pencil").textContent = ["", "漏 " + meter(missing) + " m", "旧单未列", "已补回", ""][index]
     $("location").textContent = index === 4 ? "标准层" : "二层"
     $("amount").textContent = meter(step.value)
     $("question").textContent = "「" + step.question + "」"
     $("current").textContent = "0" + (index + 1) + " / 05"
-    $("prev").disabled = index === 0
-    $("next").textContent = index === 4 ? "再走一遍" : "下一步　→"
+    $("prev").toggleAttribute("disabled", index === 0)
+    $("next").textContent = index === 4 ? "归零，再对一遍" : "下一步　→"
     $("water").style.display = index === 4 ? "none" : ""
     $("duct").style.display = index !== 4 ? "none" : ""
     $("sheet").textContent = index === 4 ? "L3　标准层新风" : "L2　二层冷凝水"
@@ -125,7 +141,7 @@ function installLesson() {
   }
   $("prev").onclick = () => draw(Math.max(0, page - 1))
   $("next").onclick = () => draw((page + 1) % 5)
-  for (const tab of tabs) tab.onclick = () => draw(+tab.dataset.step)
+  for (const tab of tabs) tab.onclick = () => draw(Number(tab.dataset.step))
   $("south").onclick = () => draw(1)
   $("south").addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") {
@@ -136,9 +152,8 @@ function installLesson() {
   draw(0)
 }
 
-export function lessonPage(data) {
-  const { original, south, copy, diff, restore, final, check, ducts } = data
-  const snapshot = JSON.stringify({ original, south, copy, diff, restore, final, check, ducts }).replaceAll("<", "\\u003c")
+export function lessonPage(data: Practice) {
+  const snapshot = JSON.stringify(lessonValues(data)).replaceAll("<", "\\u003c")
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -233,7 +248,6 @@ export function lessonPage(data) {
 </div>
 <footer>点图上南窗那趟管，或沿核对单逐步查量。</footer>
 </main>
-<script type="application/json" id="example">${snapshot}</script>
-<script>(${installLesson.toString()})()</script>
+<script>(${installLesson.toString()})(${snapshot})</script>
 </body></html>`
 }

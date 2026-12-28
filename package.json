@@ -1,16 +1,51 @@
 {
   "name": "reinforced-concrete",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "description": "钢筋混凝土 · 安装工程管线对量练习",
+  "description": "钢筋混凝土 · 从管段查到计算式，预演工程修改，逐项核对新旧副本",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.14"
+  },
+  "packageManager": "pnpm@11.28.4+sha512.f905a61563f89b49a292634d3d87d024cfdea9dccf5c66b2ccc261675fa7b2774320a959db472e6caa7f9ff7314709cd50d06c8fd64addb60647377a78d250ff",
+  "bin": {
+    "site-ruler": "dist/ruler.js"
   },
   "scripts": {
-    "start": "node ruler.mjs",
-    "demo": "node ruler.mjs demo",
-    "test": "node --test test/ruler.test.mjs"
-  }
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/ruler.js",
+    "demo": "node dist/ruler.js demo",
+    "test": "pnpm run build && node --test --test-concurrency=1 dist/test/*.test.js",
+    "check": "pnpm run typecheck && pnpm run test"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "0.8.15",
+    "iconv-lite": "0.7.3",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3"
+  },
+  "keywords": [
+    "mcp",
+    "ai",
+    "agpl-3-0",
+    "bill-of-quantities",
+    "cli",
+    "construction",
+    "engineering",
+    "hvac",
+    "mcp-server",
+    "model-context-protocol",
+    "nodejs",
+    "offline",
+    "piping",
+    "pnpm",
+    "quantity-takeoff",
+    "typescript",
+    "iaz"
+  ]
 }

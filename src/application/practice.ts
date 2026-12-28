@@ -1,4 +1,6 @@
-export function practice(call) {
+import type { Session } from "./session.js"
+
+export function practice(call: Session["call"]) {
   const original = call("open_example")
   const version = original.version
   const report = call("check_report", { version })
@@ -14,3 +16,5 @@ export function practice(call) {
   const ducts = call("locate_lines", { version, group: "展架" })
   return { original, report, south, preview, copy, diff, delta, restore, final, check, ducts }
 }
+
+export type Practice = ReturnType<typeof practice>

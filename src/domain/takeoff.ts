@@ -1,9 +1,25 @@
-import { assertDistinct, geometryOf, splitAtCuts } from "./geometry.mjs"
+import { assertDistinct, geometryOf, splitAtCuts } from "./geometry.js"
+import type { LineKind, Model, ReportRow, Segment } from "../contracts/model.js"
+import type { TracedPath } from "./geometry.js"
 
-export const keyOf = row => JSON.stringify([row.sheet, row.kind, row.spec])
-export const normalize = value => Number(value.toFixed(8))
+interface Bucket extends Pick<ReportRow, "sheet" | "spec" | "kind" | "unit"> {
+  repeat: number
+  count: number
+  units: number
+  raw: number
+}
+interface Total {
+  unit: string
+  segments: number
+  repeated: number
+  quantity: number
+  geometry: number
+}
 
-function parameters(line) {
+export const keyOf = (row: Pick<ReportRow, "sheet" | "kind" | "spec">) => JSON.stringify([row.sheet, row.kind, row.spec])
+export const normalize = (value: number) => Number(value.toFixed(8))
+
+function parameters(line: Segment): { spec: string; unit: "m" | "m²"; factor: number } {
   if (line.kind === "pipe" && line.diameter && !line.size)
     return { spec: "DN" + line.diameter, unit: "m", factor: 1000 }
   if (line.kind === "duct" && line.size && !line.diameter)
@@ -11,7 +27,7 @@ function parameters(line) {
   throw new Error("圆管请给公称直径 diameter，矩形风管请给宽高 size")
 }
 
-function measure(line) {
+function measure(line: Segment) {
   const p = geometryOf(line)
   const { kept, removed } = splitAtCuts(p, line.cuts)
   const { spec, unit, factor } = parameters(line)
@@ -30,9 +46,10 @@ function measure(line) {
   return { entry, units, geometry: length * factor / 1e6, kept, removed }
 }
 
-export function takeoff(model) {
-  const seen = new Set(), planes = new Map(), rows = new Map(), levels = new Map()
-  const lines = []
+export function takeoff(model: Model) {
+  const seen = new Set<string>(), planes = new Map<string, TracedPath[]>()
+  const rows = new Map<string, Bucket>(), levels = new Map<string, number>()
+  const lines: ReturnType<typeof measure>["entry"][] = []
   let pieces = 0
   for (const line of model.segments) {
     if (seen.has(line.id)) throw new Error("管段编号重复 " + line.id)
@@ -42,10 +59,11 @@ export function takeoff(model) {
     if (levels.has(sheet) && levels.get(sheet) !== repeat) throw new Error("同张图的楼层倍数不一致")
     levels.set(sheet, repeat)
     const plane = JSON.stringify([sheet, kind])
-    if (!planes.has(plane)) planes.set(plane, [])
+    const paths = planes.get(plane) ?? []
+    planes.set(plane, paths)
     pieces += kept.length
     if (pieces > 2500) throw new Error("扣除后净段过多，请分批处理")
-    planes.get(plane).push(...kept.map(p => ({ id: line.id, p })))
+    paths.push(...kept.map(p => ({ id: line.id, p })))
     const key = keyOf(entry)
     const row = rows.get(key) ?? { sheet, kind, spec, unit, repeat, count: 0, units: 0, raw: 0 }
     row.count++
@@ -63,7 +81,7 @@ export function takeoff(model) {
     single: Math.round(units / 1000) / 100,
     quantity: Math.round(units * row.repeat / 1000) / 100,
   }))
-  const totals = {}
+  const totals: Partial<Record<LineKind, Total>> = {}
   for (const row of groups) {
     const t = totals[row.kind] ?? { unit: row.unit, segments: 0, repeated: 0, quantity: 0, geometry: 0 }
     t.segments += row.count
@@ -74,3 +92,6 @@ export function takeoff(model) {
   }
   return { title: model.title, segments: lines.length, lines, groups, totals }
 }
+
+export type Takeoff = ReturnType<typeof takeoff>
+export type MeasuredLine = Takeoff["lines"][number]

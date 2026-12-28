@@ -6,17 +6,21 @@ import { dirname, join, relative, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 
-import { localPorts } from "../src/adapters/local.mjs"
-import { practice } from "../src/application/practice.mjs"
-import { createSession } from "../src/application/session.mjs"
-import { tools } from "../src/contracts/tools.mjs"
-import { lessonPage } from "../src/interfaces/lesson.mjs"
+import ts from "typescript"
+import { z } from "zod"
 
-const root = fileURLToPath(new URL("../", import.meta.url))
+import type { Model, Point } from "../src/contracts/model.js"
+import type { Store } from "../src/contracts/ports.js"
+import { localPorts } from "../src/adapters/local.js"
+import { practice } from "../src/application/practice.js"
+import { createSession } from "../src/application/session.js"
+import { lessonPage } from "../src/interfaces/lesson.js"
+
+const root = fileURLToPath(new URL("../../", import.meta.url))
 const session = () => createSession(localPorts())
 const fixture = () => localPorts().readExample()
-const exec = (args, input = "") => {
-  const child = spawnSync(process.execPath, [join(root, "ruler.mjs"), ...args], {
+const exec = (args: string[], input = "") => {
+  const child = spawnSync(process.execPath, [join(root, "dist", "ruler.js"), ...args], {
     cwd: root, input, encoding: "utf8", windowsHide: true, timeout: 10000,
   })
   assert.equal(child.status, 0, child.stderr)
@@ -30,7 +34,7 @@ test("两段漏项可逐段恢复，原版编号保持一致", () => {
   assert.deepEqual(result.south.items.map(r => r.storedM), [0.31, 0.85])
   assert.equal(result.south.groups[0].selectedSingle, 1.16)
   assert.equal(result.south.groups[0].quantity, 3.79)
-  assert.equal(result.copy.totals.pipe.quantity, 2.63)
+  assert.equal(result.copy.totals.pipe?.quantity, 2.63)
   assert.equal(result.delta.matched, 1)
   assert.equal(result.diff.groups[0].delta, -1.16)
   assert.deepEqual(result.diff.items.map(d => d.id), ["S1", "S2"])
@@ -51,7 +55,7 @@ test("三层汇总不使用单层显示值相乘", () => {
 test("线段交叉及共端点允许，反向重叠和重复圆弧拒绝", () => {
   const { call } = session()
   const [a, b, , , bend] = fixture().segments
-  const open = segments => call("open_model", { model: { title: "几何", segments } })
+  const open = (segments: unknown[]) => call("open_model", { model: { title: "几何", segments } })
   const cross = { ...a, id: "cross", from: [200, -40], to: [200, 40] }
   assert.equal(open([a, b, cross]).segments, 3)
   assert.throws(() => open([a, { ...a, id: "dup", from: [400, 0], to: [280, 0] }]), /重叠/)
@@ -64,24 +68,24 @@ test("线段交叉及共端点允许，反向重叠和重复圆弧拒绝", () =>
 test("扣除区间先求并集，净段分别取值，不重复扣长", () => {
   const { call } = session()
   const input = { ...fixture().segments[0], to: [1000, 0], cuts: [[210, 300], [150, 250]] }
-  const open = line => call("open_model", { model: { title: "扣长", segments: [line] } })
+  const open = (line: unknown) => call("open_model", { model: { title: "扣长", segments: [line] } })
   const r = open(input)
-  assert.equal(r.totals.pipe.quantity, 0.85)
+  assert.equal(r.totals.pipe?.quantity, 0.85)
   const row = call("locate_lines", { version: r.version }).items[0]
   assert.equal(row.deductedMm, 150)
   assert.deepEqual(row.piecesM, [0.15, 0.7])
   assert.throws(() => open({ ...input, cuts: [[100, 1100]] }), /以内/)
   assert.throws(() => open({ ...input, cuts: [[0, 1000]] }), /全部扣除/)
-  assert.equal(open({ ...input, to: [5, 0], cuts: [] }).totals.pipe.quantity, 0.01)
+  assert.equal(open({ ...input, to: [5, 0], cuts: [] }).totals.pipe?.quantity, 0.01)
 })
 
 test("弧线跨过零度可与相邻弧接续，镜像、扣长和局部重合独立核对", () => {
-  const point = angle => [1000 * Math.cos(angle * Math.PI / 180), 1000 * Math.sin(angle * Math.PI / 180)]
-  const arc = (id, a, b) => ({ ...fixture().segments[0], id, from: point(a), to: point(b), center: [0, 0], sweep: b - a })
+  const point = (angle: number): Point => [1000 * Math.cos(angle * Math.PI / 180), 1000 * Math.sin(angle * Math.PI / 180)]
+  const arc = (id: string, a: number, b: number) => ({ ...fixture().segments[0], id, from: point(a), to: point(b), center: [0, 0], sweep: b - a })
   const { call } = session()
-  const open = (...segments) => call("open_model", { model: { title: "跨零", segments } })
-  assert.equal(open(arc("a", 350, 370), arc("b", 10, 30)).totals.pipe.quantity, 0.7)
-  assert.equal(open(arc("a", -10, 10)).totals.pipe.quantity, open(arc("b", 10, -10)).totals.pipe.quantity)
+  const open = (...segments: unknown[]) => call("open_model", { model: { title: "跨零", segments } })
+  assert.equal(open(arc("a", 350, 370), arc("b", 10, 30)).totals.pipe?.quantity, 0.7)
+  assert.equal(open(arc("a", -10, 10)).totals.pipe?.quantity, open(arc("b", 10, -10)).totals.pipe?.quantity)
   assert.throws(() => open(arc("a", 350, 370), arc("b", 30, 5)), /重叠/)
   const r = open({ ...arc("q", 0, 90), cuts: [[300, 500], [450, 600]] })
   const row = call("locate_lines", { version: r.version }).items[0]
@@ -111,6 +115,7 @@ test("同长移位仍有版本差异，位置变化不会误报为数量变化",
   model.segments.reverse()
   assert.equal(open(), before)
   const line = model.segments.find(s => s.id === "N1")
+  assert.ok(line)
   line.from[1] += 100
   line.to[1] += 100
   const after = open()
@@ -130,7 +135,7 @@ test("预演限定版本并保留旧版，清空的管段可以找回", () => {
   const copy = call("save_copy", { version, planId: plan.planId })
   assert.equal(call("save_copy", { version, planId: plan.planId }).version, copy.version)
   assert.throws(() => call("save_copy", { version: copy.version, planId: plan.planId }), /不匹配/)
-  assert.equal(call("check_report", { version: copy.version }).items.find(r => r.kind === "pipe").status, "missingModel")
+  assert.equal(call("check_report", { version: copy.version }).items.find(r => r.kind === "pipe")?.status, "missingModel")
   assert.equal(call("locate_lines", { version }).count, 6)
   assert.throws(() => session().call("locate_lines", { version }), /版本/)
 })
@@ -138,6 +143,7 @@ test("预演限定版本并保留旧版，清空的管段可以找回", () => {
 test("报表单位错误、重复分组与缺行独立处理", () => {
   const { call } = session()
   const model = fixture()
+  assert.ok(model.report)
   model.report[0].unit = "m²"
   model.report.pop()
   const { version } = call("open_model", { model })
@@ -165,9 +171,9 @@ test("副本不接受缺失、重复或矛盾的段号，输入不能指定外�
 
 test("执行入口和标准输入输出对同一实例给出相同数量，通知不触发写入", () => {
   const v = session().call("open_example")
-  const check = JSON.parse(exec(["check", "examples/site.json"]))
+  const check = z.object({ totals: z.unknown() }).parse(JSON.parse(exec(["check", "examples/site.json"])))
   assert.deepEqual(check.totals, v.totals)
-  const tool = (name, args = {}, id) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
+  const tool = (name: string, args: object = {}, id?: number) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
   const packets = [
     tool("open_example", {}, 1),
     { jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2025-06-18" } },
@@ -179,25 +185,30 @@ test("执行入口和标准输入输出对同一实例给出相同数量，通�
     tool("locate_lines", { version: v.version, group: "南窗" }, 6),
     tool("not_registered", {}, 7),
   ]
-  const replies = exec(["--stdio"], packets.map(p => JSON.stringify(p)).join("\n") + "\n").split("\n").map(s => JSON.parse(s))
+  const envelope = z.object({ id: z.number(), error: z.object({ code: z.number() }).optional(),
+    result: z.looseObject({ structuredContent: z.looseObject({ count: z.number().optional() }).optional() }).optional() })
+  const replies = exec(["--stdio"], packets.map(p => JSON.stringify(p)).join("\n") + "\n").split("\n").map(s => envelope.parse(JSON.parse(s)))
   assert.deepEqual(replies.map(r => r.id), [1, 2, 3, 4, 5, 6, 7])
-  assert.equal(replies[0].error.code, -32002)
-  assert.equal(replies[1].result.protocolVersion, "2025-06-18")
-  assert.deepEqual(replies[2].result.tools, tools)
-  assert.equal(replies[3].result.isError, true)
-  assert.deepEqual(replies[4].result.structuredContent, v)
-  assert.equal(replies[5].result.structuredContent.count, 2)
-  assert.equal(replies[6].error.code, -32602)
+  assert.equal(replies[0].error?.code, -32002)
+  assert.equal(replies[1].result?.protocolVersion, "2025-06-18")
+  assert.deepEqual(replies[2].result?.tools, session().tools)
+  assert.equal(replies[3].result?.isError, true)
+  assert.deepEqual(replies[4].result?.structuredContent, v)
+  assert.equal(replies[5].result?.structuredContent?.count, 2)
+  assert.equal(replies[6].error?.code, -32602)
 })
 
 test("应用可以切换样例源、存储和指纹实现，不接触读图程序", () => {
-  const fake = () => {
-    const items = new Map()
+  const fake = <T>(): Store<T> => {
+    const items = new Map<string, T>()
     return { read: key => items.get(key), save: (key, value) => items.set(key, value) }
   }
   let reads = 0
-  const ports = { versions: fake(), plans: fake(), fingerprint: localPorts().fingerprint,
-    readExample() { reads++; return { title: "空白层", segments: [] } } }
+  const ports = { versions: fake<Model>(), plans: fake<unknown>(), fingerprint: localPorts().fingerprint,
+    readExample() {
+      reads++
+      return { title: "空白层", segments: [] }
+    }, }
   const { call } = createSession(ports)
   const { version } = call("open_example")
   const { planId } = call("plan_change", { version, add: [fixture().segments[0]] })
@@ -209,49 +220,44 @@ test("应用可以切换样例源、存储和指纹实现，不接触读图程�
 })
 
 test("分层检查禁止核心访问文件、网络、运行时和外层实现", () => {
-  const rules = {
-    domain: ["domain"],
-    contracts: ["contracts"],
-    application: ["domain", "contracts", "application"],
-    adapters: ["adapters", "contracts", "node:crypto", "node:fs"],
-    interfaces: ["interfaces", "contracts", "application", "node:events", "node:process"],
+  const rules: Record<string, string[]> = {
+    domain: ["domain", "contracts"],
+    contracts: ["contracts", "zod"],
+    application: ["domain", "contracts", "application", "zod"],
+    adapters: ["domain", "adapters", "contracts", "node:crypto", "node:fs", "node:url", "node:path",
+      "node:zlib", "zod", "iconv-lite", "@xmldom/xmldom"],
+    interfaces: ["interfaces", "application", "contracts", "node:events", "node:process"],
   }
   const src = join(root, "src")
   assert.deepEqual(readdirSync(src).sort(), Object.keys(rules).sort())
-  const sources = []
   for (const [layer, allowed] of Object.entries(rules)) {
     const folder = join(src, layer)
-    for (const name of readdirSync(folder)) {
-      const file = join(folder, name)
-      const body = readFileSync(file, "utf8")
-      if (layer === "domain" || layer === "application" || layer === "contracts")
-        assert.doesNotMatch(body, /\b(?:process|globalThis|fetch|document|XMLHttpRequest|WebSocket|require|eval)\b|\bimport\s*\(/)
-      sources.push({ file, body, layer, allowed })
-    }
-  }
-  // 只解析静态依赖，不执行被检查的模块。字符串字段也可以叫 from 或 import。
-  const script = `
-    import { readFileSync } from "node:fs"
-    import { SourceTextModule } from "node:vm"
-    const input = JSON.parse(readFileSync(0, "utf8"))
-    const dependencies = input.map(text => {
-      const module = new SourceTextModule(text)
-      return module.moduleRequests?.map(item => item.specifier) ?? module.dependencySpecifiers
-    })
-    process.stdout.write(JSON.stringify(dependencies))
-  `
-  const probe = 'import "a"; export { b } from "b"; const fields = ["from", "to"]'
-  const child = spawnSync(process.execPath, ["--experimental-vm-modules", "--input-type=module", "-e", script], {
-    input: JSON.stringify([probe, ...sources.map(s => s.body)]), encoding: "utf8", windowsHide: true, timeout: 10000,
-  })
-  assert.equal(child.status, 0, child.stderr)
-  const [parsed, ...dependencies] = JSON.parse(child.stdout)
-  assert.deepEqual(parsed, ["a", "b"])
-  assert.equal(dependencies.length, sources.length)
-  for (const [i, { layer, file, allowed }] of sources.entries()) {
-    for (const target of dependencies[i]) {
-      const dep = target.startsWith(".") ? relative(src, resolve(dirname(file), target)).split(/[\\/]/)[0] : target
-      assert.ok(allowed.includes(dep), layer + " 不应依赖 " + dep)
+    for (const file of readdirSync(folder, { recursive: true, encoding: "utf8" })) {
+      if (!file.endsWith(".ts")) continue
+      const full = join(folder, file)
+      const body = readFileSync(full, "utf8")
+      const parsed = ts.createSourceFile(file, body, ts.ScriptTarget.ESNext, true)
+      function inspect(node: ts.Node) {
+        assert.notEqual(node.kind, ts.SyntaxKind.AnyKeyword, file + " 使用了未受约束的类型")
+        assert.ok(!ts.isNonNullExpression(node), file + " 请先核对值存在")
+        if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+          const specifier = node.moduleSpecifier
+          if (specifier && ts.isStringLiteral(specifier)) {
+            const target = specifier.text
+            const dep = target.startsWith(".") ? relative(src, resolve(dirname(full), target)).split(/[\\/]/)[0] : target
+            assert.ok(allowed.includes(dep), layer + " 不应依赖 " + dep)
+            if (dep === "contracts" && layer === "domain") {
+              assert.ok(ts.isImportDeclaration(node) && node.importClause?.isTypeOnly, "计量规则仅引用契约类型")
+            }
+          }
+        }
+        if (["domain", "contracts", "application"].includes(layer)) {
+          assert.notEqual(node.kind, ts.SyntaxKind.ImportKeyword)
+          if (ts.isIdentifier(node)) assert.doesNotMatch(node.text, /^(process|globalThis|fetch|XMLHttpRequest|WebSocket|require|eval)$/)
+        }
+        ts.forEachChild(node, inspect)
+      }
+      inspect(parsed)
     }
   }
 })
@@ -282,9 +288,14 @@ test("命令行重新核对预演，新建文件可跨进程比对，拒绝覆�
   const changes = join(folder, "edits.json")
   const base = "examples/site.json"
   const input = readFileSync(join(root, base), "utf8")
-  const run = (...args) => JSON.parse(exec(args))
-  const reject = (args, pattern) => {
-    const child = spawnSync(process.execPath, [join(root, "ruler.mjs"), ...args], {
+  const run = (...args: string[]) => z.object({
+    version: z.string().optional(), proposed: z.string().optional(), planId: z.string().optional(),
+    groups: z.array(z.looseObject({ delta: z.number().optional() })),
+    totals: z.object({ pipe: z.object({ quantity: z.number() }) }).optional(),
+    counts: z.object({ removed: z.number() }).optional(), items: z.array(z.object({ id: z.string() })).optional(),
+  }).parse(JSON.parse(exec(args)))
+  const reject = (args: string[], pattern: RegExp) => {
+    const child = spawnSync(process.execPath, [join(root, "dist", "ruler.js"), ...args], {
       cwd: root, encoding: "utf8", windowsHide: true, timeout: 10000,
     })
     assert.equal(child.status, 1)
@@ -295,16 +306,17 @@ test("命令行重新核对预演，新建文件可跨进程比对，拒绝覆�
     const request = [base, "examples/omit-south.json"]
     const preview = run("plan", ...request)
     assert.equal(preview.groups[0].delta, -1.16)
-    assert.equal(preview.counts.removed, 2)
+    assert.ok(preview.planId)
+    assert.equal(preview.counts?.removed, 2)
     writeFileSync(changes, JSON.stringify({ remove: ["N1"] }), { flag: "wx" })
     reject(["save", base, changes, preview.planId, output], /重新试算/)
     assert.ok(!existsSync(output))
     const args = ["save", ...request, preview.planId, output]
     const copy = run(...args)
     assert.equal(copy.version, preview.proposed)
-    assert.equal(run("check", output).totals.pipe.quantity, 2.63)
+    assert.equal(run("check", output).totals?.pipe?.quantity, 2.63)
     const diff = run("diff", base, output)
-    assert.deepEqual(diff.items.map(x => x.id), ["S1", "S2"])
+    assert.deepEqual(diff.items?.map(x => x.id), ["S1", "S2"])
     assert.equal(diff.groups[0].delta, -1.16)
     const saved = readFileSync(output, "utf8")
     reject(args, /已存在/)
