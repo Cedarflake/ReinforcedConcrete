@@ -185,3 +185,32 @@ test("启动时才接入本机扩展，重名中止，标准流保留图像与�
   assert.equal(z.object({ sha256: z.string() }).parse(response[3].structuredContent).sha256, expectedSha256)
   assert.equal(response[4].isError, true)
 })
+
+test("工具清单以定长数组描述数对，坐标、截面和扣长可由客户端直接读取", async () => {
+  const { tools, call } = await openTools()
+  const pairs = new Set<string>()
+  function visit(value: unknown, name: string) {
+    if (!value || typeof value !== "object") return
+    if ("items" in value) {
+      assert.ok(value.items && typeof value.items === "object" && !Array.isArray(value.items), name)
+      if ("minItems" in value && value.minItems === 2) {
+        assert.ok("maxItems" in value && value.maxItems === 2)
+        assert.ok("type" in value.items && ["integer", "number"].includes(String(value.items.type)))
+        pairs.add(name)
+      }
+    }
+    for (const child of Object.values(value)) visit(child, name)
+  }
+  for (const tool of tools) {
+    assert.ok("inputSchema" in tool)
+    visit(tool.inputSchema, tool.name)
+  }
+  assert.deepEqual([...pairs].sort(), ["open_model", "plan_change", "plan_project_changes", "save_project_copy"])
+  const water = changes.add[0]
+  const open = (fields: object) => call("open_model", { model: { title: "车间", segments: [{ ...water, ...fields }] } })
+  for (const fields of [
+    { from: [1] }, { to: [1, 2, 3] }, { center: [1, null] }, { from: [0, 1e9] },
+    { cuts: [[1]] }, { cuts: [[-1, 3]] }, { kind: "duct", diameter: undefined, size: [120, 200.5] },
+  ]) assert.throws(() => open(fields))
+  assert.doesNotThrow(() => open({ cuts: [[0, 15]] }))
+})

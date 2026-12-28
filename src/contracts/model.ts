@@ -8,16 +8,19 @@ export const sheet = text(256)
 export const group = text(120)
 export const kind = z.enum(["pipe", "duct"])
 const coord = z.number().min(-1e8).max(1e8)
-const point = z.tuple([coord, coord])
+// 同类型数对用单一 items 和固定长度发布，兼容不接受元组式 items 数组的客户端。
+const pair = (unit: z.ZodType<number, number>) =>
+  z.array(unit).length(2).transform(([a, b]): [number, number] => [a, b])
+const point = pair(coord)
 const dim = integer(1, 50000)
-export const section = z.tuple([dim, dim])
+export const section = pair(dim)
 const distance = z.number().min(0).max(1e9)
 
 export const segment = z.strictObject({
   id, sheet, group, kind, diameter: dim.optional(), size: section.optional(),
   repeat: integer(1, 500).optional(), from: point, to: point, center: point.optional(),
   sweep: z.number().gt(-360).lt(360).optional(),
-  cuts: z.array(z.tuple([distance, distance])).max(32).optional(),
+  cuts: z.array(pair(distance)).max(32).optional(),
 })
 const report = z.strictObject({
   sheet, kind, spec: text(32), quantity: z.number().min(0).max(1e10), unit: z.enum(["m", "m²"]),
