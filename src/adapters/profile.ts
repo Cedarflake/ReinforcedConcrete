@@ -22,7 +22,7 @@ export function initialProfile(folder: string) {
   const workspace = directory(folder)
   const sources: { id: string; kind: string; file: string; sha256: string }[] = []
   for (const { file, size } of workspace.candidates()) {
-    if (!/\.(dwg|iaz|json)$/i.test(file) || /^(?:site-|copy-|draft-|manifest-|mapping-)/i.test(file)) continue
+    if (!/\.(dwg|iaz|json)$/i.test(file) || /^(?:site-|copy-|draft-|manifest-|mapping-|profile-[a-f0-9]{20})/i.test(file)) continue
     const json = /\.json$/i.test(file)
     const limit = json ? 48 * 1024 * 1024 : 192 * 1024 * 1024
     if (size === 0 || size > limit) continue

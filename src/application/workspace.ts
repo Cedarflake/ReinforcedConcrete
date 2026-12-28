@@ -9,11 +9,13 @@ import { pricingOperations } from "./pricing.js"
 import { pricingFileOperations } from "./pricing-files.js"
 import { reportOperations } from "./reports.js"
 import { routeOperations } from "./routes.js"
+import { setupOperations } from "./setup.js"
 import { site } from "./site.js"
 
 export function createWorkspace(ports: SitePorts) {
   const current = site(ports)
   return registry({
+    ...setupOperations(current),
     ...drawingOperations(current),
     ...measureOperations(current),
     ...modelOperations(current),

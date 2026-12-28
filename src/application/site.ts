@@ -60,7 +60,7 @@ export function site(ports: SitePorts) {
     const all = new Map(sources)
     if (!workspace) return all
     for (const { file } of workspace.candidates()) {
-      if (all.has(file) || file.length > 96 || /^site-[0-9a-f]{12}-|^(?:item|draft|mapping|audit|manifest)-[0-9a-f]{20}/.test(file) ||
+      if (all.has(file) || file.length > 96 || /^site-[0-9a-f]{12}-|^(?:item|draft|mapping|audit|manifest|profile)-[0-9a-f]{20}/.test(file) ||
         !/\.(?:dwg|iaz|json)$/i.test(file)) continue
       const kind = /\.dwg$/i.test(file) ? "drawing" : "project"
       const candidate = sourceProfile.safeParse({ version: 1, sources: [{ id: file, file, kind }] })

@@ -36,6 +36,7 @@ internal sealed partial class DwgQuery
         public string[] paths { get; init; }
         public bool crossing { get; init; }
         public bool includeSymbols { get; init; }
+        public bool discover { get; init; }
         public bool includeReadOnly { get; init; }
         public bool trial { get; init; }
         public string rootHandle { get; init; }
@@ -155,7 +156,7 @@ internal sealed partial class DwgQuery
         {
             Require(q.placed && q.visibleOnly && q.block == null, "索引须在模型空间展开可见图元。");
             Visit(model, null, true, true);
-            result = new { items, visited, skipped, frames = frameIds.Where(id => boxByRoot.ContainsKey(id))
+            result = new { items, visited, skipped, layerCounts, frames = frameIds.Where(id => boxByRoot.ContainsKey(id))
                 .ToDictionary(id => id, id => boxByRoot[id]) };
         }
         else if (q.action == "inspect")
@@ -386,6 +387,7 @@ internal sealed partial class DwgQuery
 
     private readonly Dictionary<string, double[]> boxByRoot = new();
     private readonly HashSet<string> frameIds = new();
+    private readonly Dictionary<string,int> layerCounts = new();
 
     private void ExtendFrame(string key, XYZ pt)
     {
@@ -416,6 +418,11 @@ internal sealed partial class DwgQuery
             else if (plottable && Label(entity)?.TrimStart().StartsWith("图号") == true) frameIds.Add(key);
         }
         if (!plottable) return;
+        if (request.discover)
+        {
+            Require(layerCounts.Count < 8192 || layerCounts.ContainsKey(layer.Name), "图层过多，请按专业分图。");
+            Count(layerCounts, layer.Name);
+        }
         var root = entity as Insert;
         string value = Label(entity)?.Trim();
         if (string.IsNullOrEmpty(value)) return;
@@ -431,7 +438,8 @@ internal sealed partial class DwgQuery
         else
         {
             if (entity is not (TextEntity or MText) || value.Length > 180) return;
-            if (!layer.Name.Contains("PUB_", CI) && !layer.Name.Contains("签名", CI) && !layer.Name.Contains("图签", CI) &&
+            if (!(request.discover && ancestors.Count == 0 && owner == null) &&
+                !layer.Name.Contains("PUB_", CI) && !layer.Name.Contains("签名", CI) && !layer.Name.Contains("图签", CI) &&
                 !value.Contains("图号") && !value.Contains("号楼") && !value.Contains("#楼")) return;
         }
         var anchor = Anchor(entity);

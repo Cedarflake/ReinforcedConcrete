@@ -43,7 +43,8 @@ export const run = z.strictObject({
 export const labelRule = z.strictObject({
   layer: sheet, style: text(96).optional(), height: z.number().positive().optional(),
   cell: z.number().positive().optional(), ratio: z.number().positive().max(2).default(0.67),
-  texts: z.array(text(120)).max(1000).optional(), canMark: z.boolean().default(false),
+  texts: z.array(text(120)).max(1000).optional(), markTexts: z.array(text(120)).min(1).max(1000).optional(),
+  canMark: z.boolean().default(false),
 })
 export const marker = z.strictObject({
   width: z.number().positive().optional(), height: z.number().positive().optional(),

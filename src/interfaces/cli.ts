@@ -94,7 +94,11 @@ export function command(call: Call, args: string[], io: JsonFiles) {
   }
   if (action === "--help") return [
     "node dist/ruler.js [--projects DIRECTORY] [demo | page | --stdio]",
-    "node dist/ruler.js [--projects DIRECTORY] [--extension FILE] --stdio",
+    "node dist/ruler.js [--projects DIRECTORY] [--profile PROFILE] [--extension FILE] --stdio",
+    "node dist/ruler.js --projects DIRECTORY wizard | setup [REQUEST.json | -] | init",
+    "node dist/ruler.js [--projects DIRECTORY] [--profile PROFILE] tools | call TOOL [REQUEST.json | -]",
+    "node dist/ruler.js schema [profile | drawing | calibration]",
+    "node dist/ruler.js --projects DIRECTORY calibrate BASE.iAz SAMPLE.iAz",
     "node dist/ruler.js --projects DIRECTORY project formats | list [OFFSET] | inspect FILE",
     "node dist/ruler.js --projects DIRECTORY project rows FILE [TEXT] [OFFSET]",
     "node dist/ruler.js --projects DIRECTORY project lines FILE [TEXT] [OFFSET]",

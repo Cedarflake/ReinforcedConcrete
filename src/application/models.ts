@@ -71,6 +71,10 @@ export function revisionPreview(site: Site, doc: OpenProject, data: Uint8Array, 
 function mark(site: Site, doc: OpenProject, groups: PointGroup[]) {
   const handles = groups.flatMap(g => g.handles)
   if (!handles.length || handles.length > 100 || handles.length !== new Set(handles).size) throw new Error("请指定 1 至 100 个不重复的标注")
+  if (doc.source.labelRules.some(rule => rule.markTexts)) {
+    const source = requireValue(doc.source.drawing, "补点前请先核对关联原图")
+    site.open({ source }, "drawing")
+  }
   const output = site.ports.mark(doc.data, doc.source, groups)
   const preview = revisionPreview(site, doc, output, { action: "mark", groups })
   const { rows, lines } = preview.meta

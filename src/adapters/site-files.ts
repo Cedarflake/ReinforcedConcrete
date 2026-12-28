@@ -9,6 +9,7 @@ import { fileRef, sourceProfile } from "../contracts/site.js"
 import type { PointGroup, Source } from "../contracts/site.js"
 import type { Asset, SitePorts } from "../contracts/site-ports.js"
 import { equipmentLabels, markEquipment } from "./iaz/equipment.js"
+import { modelHints } from "./iaz/hints.js"
 import { digest, directory, readJson, regularFile } from "./local.js"
 import { openPricing } from "./pricing/index.js"
 import { image, render } from "./raster.js"
@@ -73,7 +74,7 @@ export function localSite(formats: FormatAdapter[], projects?: string, profileFi
     return bytes
   }
   return {
-    profile, workspace, formats, read, digest, image, render, mark, workbook, pricing: openPricing,
+    profile, workspace, formats, read, digest, image, render, mark, workbook, modelHints, pricing: openPricing,
     decodeBase64: data => Buffer.from(data, "base64"),
     labels: (input, entry) => /\.iaz$/i.test(entry.file) ? equipmentLabels(input, entry.labelRules) : entry.labels,
     table: readTable,

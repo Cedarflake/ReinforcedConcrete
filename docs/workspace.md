@@ -1,6 +1,6 @@
 # 把自己的工程交给工具
 
-构建后默认提供 65 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 49 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
+构建后默认提供 66 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 50 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
 
 ## 先试一间检修间
 
@@ -38,7 +38,54 @@ $copy.saved
 
 `call` 后面依次放工具名和 UTF-8 请求文件名。文件名填 `-` 时从标准输入读 JSON，最多 1 MiB。省略文件名等同于传空对象。命令行每次启动一个进程，内存底稿的连续操作请用 `--stdio` 或导入 [openTools](adapters.md#在已有的-nodejs-程序中使用)。另存的工程可以跨进程重开。
 
-## 换到本机资料
+## 用自己的工程建档
+
+把同一工程的算量文件、DWG 原图和可选的计价资料放在一个本地目录里。读 DWG 需要先[构建读图组件](#需要哪些本机组件)。目录、配置和图纸都放在仓库外。
+
+在终端中运行交互向导，按编号选择要分析的文件。检查提示后输入 `y`，工具会另存 `profile-*.json`，同时打印供客户端使用的 `server.command` 和 `server.args`。
+
+```powershell
+node dist/ruler.js --projects D:/Takeoff/Input wizard
+```
+
+也可以在 MCP 客户端调用 `setup_workspace`，或用下面的 PowerShell 命令逐步确认。预览只读。每次修改选择后，先取得新的 `planId`，再按相同参数保存。
+
+```powershell
+$inputDir = "D:/Takeoff/Input"
+$entry = @("dist/ruler.js", "--projects", $inputDir)
+$choice = @{ files = @("hall.iAz", "plan.dwg") }
+$plan = $choice | ConvertTo-Json -Depth 8 -Compress | node @entry setup - | ConvertFrom-Json
+$plan.takeoff | Format-List file,areas,paired,listRule,rateRule,warnings
+$plan.drawings | Format-List file,mmPerUnit,layerCount,frameCount,warnings
+$plan.skipped
+```
+
+`files` 只接收目录第一层的文件名。省略时扫描可识别的工程、图纸和计价资料，跳过自动生成的配置和副本。单次上限为 32 个文件、总计 512 MiB。`skipped` 列出无法解析的资料。DWG 组件缺失时只登记原图文件和指纹。
+
+| 核对内容 | 预览和选择 |
+| --- | --- |
+| 比例和原点 | 以原图中句柄、图层、文字一致的标注核对工程内嵌图。至少三点不共线，所有匹配点在同一等比缩放和平移下误差不超过 0.001 mm。旋转、镜像、坐标不符时不配对。多图均匹配时用 `pairs` 指定 `project`、`drawing`。 |
+| 手工核准的图纸单位 | `mmPerUnit` 为空时，按已知尺寸核对。若图上两点相距 3 个单位，实长为 3000 mm，在 `scales` 中指定 `drawing` 和 `mmPerUnit: 1000`。该值也用于重新核对配对。 |
+| 分区和楼层 | `areas` 中的 `titleMatches` 按图名列出图号线索。选定图框时在 `frames` 中填写 `drawing`、图号 `id`、已核对的楼层倍数 `multiplier`。同名、无边界或未经选择的图框不会登记。 |
+| 设备和引线 | `rules` 列出图层、字高、文字样例和竖排数量。默认全部只读。核对设备型号后，在 `approveLabels` 中填写 `project`、`ruleId` 和准确的 `texts` 数组。仅允许与原图匹配的横排文字。原工程的计数底本和标记条件仍须满足。 |
+| 清单与定额 | 读取工程内的库名，分别显示算量工程清单年份、CJZ 规则和 i20 模板提示。`different` 要复核版本，`unconfirmed` 表示缺少明确依据。 |
+
+要看完整图层、图框、标注规则或分区，在请求中加 `focus`，例如 `{"file":"hall.iAz","section":"rules","offset":0,"limit":30}`。图纸可选 `layers`、`frames`，工程可选 `rules`、`areas`。使用 `detail.nextOffset` 翻页。
+
+确认后另存并重开。目录里已有同内容配置时直接复用。资料、选择或指纹变化会使旧计划失效。保留原始配置，既有项目的清单、管线和定额不会自动合并进新配置。
+
+```powershell
+$choice.save = $true
+$choice.expectedPlanId = $plan.planId
+$done = $choice | ConvertTo-Json -Depth 8 -Compress | node @entry setup - | ConvertFrom-Json
+$done.server | ConvertTo-Json -Depth 4
+node @entry --profile $done.profile call list_sources
+'{"source":"hall.iAz"}' | node @entry --profile $done.profile call project_capabilities -
+```
+
+若要分开保管原件和副本，保留配置在输入目录，将服务参数中 `--projects` 后的路径改为现有的副本目录，`--profile` 仍指向生成的配置。预设、路由、清单和报表可按下文补充。
+
+## 手工配置与客户端接入
 
 `--projects` 指定可以读取工程和另存副本的目录。`--profile` 是一份可选的 UTF-8 JSON 清单，保存本机资料位置、图纸和工程之间的关系。两个选项都使用绝对路径。只给目录时可查询文件和操作已支持的工程。按原图定位、楼层计划、清单和报表使用配置里的项目资料。分开存放原图和副本时，让配置的 `root` 指向资料目录，`--projects` 指向另一个现有的输出目录。
 
@@ -106,12 +153,13 @@ $unit | ConvertTo-Json -Compress | node @entry --profile D:/Takeoff/profile.json
 - `query_pricing` 读取 UTF-8 CJZ 中指定单位工程的分部分项清单。按 `code` 精确查询，或用 `search` 查特征。`totals` 对应整个单位工程的分部分项，不含措施。各行综合合价均精确到分时，`difference` 为逐项合计减文件小计。空值保留为 `null`，取费基数不作单价。
 - `reconcile_pricing` 按完整编码核对本机 `bill` 中的名称、单位、工程量和特征。可用 `trade`、`codes` 或 `pilotOnly` 限定本机清单。默认显示差异，`show` 取 `all` 查看全部对照，取 `extra` 查看交换文件中未配对的行。重复编码、不同位数的编码均不自动合并。`editionCheck` 单独反映清单年份，`flagged` 反映本机未决项。核对过程不回填价格。
 
-## 49 个现场操作
+## 50 个现场操作
 
 另有 [8 个会话操作](architecture.md#端口与适配器)和 [8 个工程文件操作](projects.md#接到-mcp-客户端)。用 `node dist/ruler.js tools` 查看完整的参数约束、读写标记和简要说明。
 
 | 要做的事 | 工具 |
 | --- | --- |
+| 登记新工程和核对原图 | `setup_workspace` |
 | 选资料、看图层与图签 | `list_sources`、`inspect`、`index_sheets` |
 | 定位图元、数图块、追踪端点 | `query_entities`、`locate_object`、`count_symbols`、`trace_run` |
 | 预览、核对改字记录和本机截图 | `preview_dwg`、`stage_text`、`list_views`、`read_view` |

@@ -18,19 +18,21 @@ interface Label extends Marker {
   width: number
   height: number
   layer: string
+  cell: number
+  style: string
   degrees: number
   anchor: Point
 }
 const signature = join(u16(0x3e87), ints(1011), Buffer.alloc(5), Buffer.from([1]), Buffer.alloc(6))
 
-function readLabel(raw: Buffer, start: number, drawing: Drawing, rules: LabelRule[]): Label | undefined {
+function readLabel(raw: Buffer, start: number, drawing: Drawing, rules: LabelRule[] | undefined): Label | undefined {
   const [handle, a] = field(raw, start)
   if (!/^[0-9a-f]{1,16}$/i.test(handle) || int(raw, a) !== 0) return
   const [space, b] = field(raw, a + 4)
   if (space !== "*Model_Space") return
   const [layer, c] = field(raw, b)
-  const candidates = rules.filter(rule => rule.layer === layer)
-  if (!candidates.length) return
+  const candidates = rules?.filter(rule => rule.layer === layer)
+  if (candidates && !candidates.length) return
   const [value, d] = field(raw, c + 14)
   if (value.length < 1 || value.length > 120 || value.trim() !== value) return
   const [x, y] = point(raw, d)
@@ -39,9 +41,9 @@ function readLabel(raw: Buffer, start: number, drawing: Drawing, rules: LabelRul
   const [style] = field(raw, d + 48)
   const vertical = Math.abs(vx) < 1e-12 && vy === 1
   if (!vertical && (vx !== 1 || vy !== 0)) return
-  const matches = candidates.filter(rule => (!rule.style || rule.style === style) &&
+  const matches: Pick<LabelRule, "ratio" | "canMark" | "markTexts">[] = candidates?.filter(rule => (!rule.style || rule.style === style) &&
     (!rule.height || height === rule.height) && (!rule.cell || Math.abs(rule.cell - cell) < 1e-7) &&
-    (!rule.texts || rule.texts.includes(value)))
+    (!rule.texts || rule.texts.includes(value))) ?? [{ ratio: 0.67, canMark: false }]
   if (matches.length !== 1 || cell <= 0 || height <= 0) return
   const rule = matches[0]
   const width = x + cell * rule.ratio * value.length - x
@@ -49,13 +51,13 @@ function readLabel(raw: Buffer, start: number, drawing: Drawing, rules: LabelRul
   const high: Point = [vertical ? x : x + width, y + (vertical ? width : height)]
   const areas = drawing.areas.filter(area => within(area, low) && within(area, high))
   if (areas.length !== 1) return
-  return { handle: handle.toUpperCase(), text: value, area: areas[0].name, width, height, layer,
+  return { handle: handle.toUpperCase(), text: value, area: areas[0].name, width, height, layer, style, cell,
     degrees: vertical ? 90 : 0, anchor: [x, y], position: [vertical ? x - height / 2 : x + width / 2,
-      vertical ? y + width / 2 : y + height / 2], canMark: !vertical && rule.canMark }
+      vertical ? y + width / 2 : y + height / 2], canMark: !vertical && rule.canMark && (!rule.markTexts || rule.markTexts.includes(value)) }
 }
 
-function scan(archive: Archive, drawing: Drawing, rules: LabelRule[]) {
-  if (!rules.length) return []
+function scan(archive: Archive, drawing: Drawing, rules?: LabelRule[]) {
+  if (rules && !rules.length) return []
   const data = embedded(archive, drawing.backgroundName)
   const result = new Map<string, Label>()
   let cursor = 0
@@ -69,6 +71,12 @@ function scan(archive: Archive, drawing: Drawing, rules: LabelRule[]) {
     result.set(row.handle, row)
   }
   return [...result.values()]
+}
+
+export function discoverLabels(archive: Archive) {
+  const { layout } = inspectNative(archive, sharedTables(archive))
+  return scan(archive, layout.drawing).map(({ handle, anchor, text, layer, style, height, cell, degrees }) =>
+    ({ handle, anchor, text, layer, style, height, cell, vertical: degrees !== 0 }))
 }
 
 export function equipmentLabels(input: Uint8Array, rules: LabelRule[]) {

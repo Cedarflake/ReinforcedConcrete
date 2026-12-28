@@ -86,6 +86,7 @@ export function projectOperations(ports?: ProjectPorts) {
     })),
     list_projects: operation(z.strictObject(page), "列出已指定目录内的候选工程。请逐个检查可用操作。", args => {
       const list = active().workspace.candidates().flatMap(entry => {
+        if (/^profile-[a-f0-9]{20}\.json$/i.test(entry.file)) return []
         const format = adapter(entry.file)
         return format ? [{ ...entry, format: format.id }] : []
       })
