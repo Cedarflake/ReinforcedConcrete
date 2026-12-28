@@ -1,43 +1,64 @@
-const style = `:root{font:16px/1.7 system-ui,"Microsoft YaHei UI",sans-serif;color:#1c2b31;background:#ecebe5;--ink:#192a32;--red:#ba431c;--grid:#c8cfca;--paper:#fffefa}
-*{box-sizing:border-box}body{margin:0}button{color:inherit;font:inherit;cursor:pointer}button:focus-visible,[tabindex]:focus-visible{outline:3px solid #e78339;outline-offset:3px}
-header{background:var(--ink);color:#faf9ef;border-top:6px solid #df602f}
-.wrap{width:min(1160px,92%);margin:auto}header .wrap{display:flex;align-items:center;justify-content:space-between;padding:26px 0;gap:12px}
-.mark{display:flex;align-items:center;gap:16px}.mark svg{width:55px;height:55px;color:#f38750}
-h1,h2,p,blockquote{margin:0}h1{font-size:clamp(26px,3vw,37px);letter-spacing:.09em;line-height:1.3}
-header span{font-size:14px;color:#cedada;letter-spacing:.08em}.serial{color:#e1e3db;font:13px/1.8 Consolas,monospace;letter-spacing:.09em;text-align:right}
-nav{display:flex;gap:0;padding:0;border-top:1px solid #bcc4bc;margin-top:28px;background:#f2f2eb}
-nav button{border:none;background:none;flex:1;padding:14px 4px;line-height:1.5;font-weight:600;box-shadow:inset 0 -1px #c2c9c3}
-nav button b{font:13px Consolas,monospace;margin-right:10px;color:#647273}
-nav button[aria-pressed=true]{background:var(--paper);box-shadow:inset 0 -3px var(--red);color:var(--red)}
-nav button:hover{background:white}
-.work{display:grid;grid-template-columns:1.55fr 1fr;border:1px solid #b9c4bd;border-top:0;background:var(--paper)}
-figure{margin:0;min-width:0;display:flex;flex-direction:column;border-right:1px solid #b9c4bd}
-figcaption,.strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 20px;font-size:13px}
-figcaption{border-bottom:1px solid #cfd5d1;color:#44595c}.strip{border-top:1px solid #cfd5d1;font-family:Consolas,"Microsoft YaHei UI",monospace;flex-wrap:wrap}
-#drawing{display:block;width:100%;flex:1;background:linear-gradient(90deg,#9cafb220 1px,transparent 1px),linear-gradient(#9cafb220 1px,transparent 1px);background-size:21px 21px;min-height:285px}
-#drawing text{font-size:17px;fill:#24494d}#drawing .small{font-size:14px;fill:#506466}
-#drawing .walls{stroke:#a8b5b3;stroke-width:5;fill:none}#drawing .inner{stroke:#96a8a6;stroke-width:1;stroke-dasharray:8 5;fill:none}
-#drawing .line{fill:none;stroke:#076875;stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
-#drawing .point{fill:#fffefa;stroke:#076875;stroke-width:3}#drawing .measure{stroke:#596d6b;stroke-width:1;fill:none}
-#south{cursor:pointer}#south:hover .line,#drawing.step-1 #south .line,#drawing.step-3 #south .line{stroke:#ca4917;stroke-width:9}
-#drawing.step-2 #south .line{stroke:#9c431e;stroke-width:4;stroke-dasharray:8 10}
-#drawing.step-2 #south use[href="#end"]{opacity:.25}#drawing.step-1 #north{opacity:.48}
-article{display:flex;flex-direction:column;padding:clamp(20px,2.6vw,36px);min-width:0}article label{font-size:13px;color:#4f6263}
-#current{font:14px Consolas,monospace;letter-spacing:.08em;color:var(--red)}
-h2{font-size:clamp(22px,2vw,29px);line-height:1.4;margin:7px 0 14px}
-blockquote{line-height:1.65;font-size:18px;font-weight:550;margin:0 0 12px -.5em}
-#text{color:#43565b;font-size:15px;margin-bottom:18px}
-.result{border-left:4px solid var(--red);background:#f7f3eb;padding:12px 18px;margin-top:auto}
-.result strong{display:block;font:650 38px/1.2 system-ui,sans-serif;letter-spacing:-.025em;color:var(--red)}
-.result strong small{font-size:21px;color:var(--ink)}#calc{font:15px/1.8 Consolas,monospace;overflow-wrap:anywhere}
-.actions{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
-.actions button{border:1px solid #a4afa9;padding:8px 16px;background:white;font-weight:550}
-.actions button:disabled{opacity:.4;cursor:default}#next{background:var(--ink);color:white;border-color:var(--ink)}
-#next:hover{background:#344e54}footer{font-size:13px;color:#4c5e5d;padding:16px 0 36px}
-@media(max-width:880px){.work{grid-template-columns:1fr}figure{border:0;border-bottom:1px solid #bbc5be}#drawing{max-height:430px;min-height:0}article{padding:20px 22px}.serial{display:none}nav{margin-top:15px}nav button b{display:block;margin:0 0 3px}}
-@media(max-width:540px){.wrap{width:94%}header .wrap{padding:18px 4px}.mark{gap:10px}.mark svg{width:42px;height:42px}header span{font-size:12px}nav button{font-size:13px;padding:9px 0}
-#drawing text{font-size:21px}#drawing .small{font-size:18px}.strip,figcaption{font-size:12px;padding:10px 12px}h2{font-size:20px;margin:4px 0 8px}blockquote{font-size:16px}.actions{margin-top:14px}footer{font-size:12px}}
-@media print{nav,.actions{display:none}body,header{color:#1c2b31;background:white}.work{border-top:1px solid #b9c4bd}article{padding:20px}.wrap{width:100%}.result strong{font-size:28px}header .wrap{padding:12px 0}header span,.serial{color:#44595c}}`
+const style = `:root{color-scheme:light;--ink:#202d31;--blue:#103b53;--yellow:#f7b42b;--red:#b33123;--paper:#fffdf1;--rule:#afb3a7;--mono:"Cascadia Mono",Consolas,monospace;font:16px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body,h1,h2,p,figure,blockquote,dd{margin:0}body{min-height:100vh;background:linear-gradient(116deg,#72766912 8%,transparent 44%,#9d97861d),repeating-linear-gradient(0deg,#fff2 0 1px,transparent 1px 4px),#dfded3}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,[tabindex]:focus-visible{outline:3px solid #e68817;outline-offset:4px}.wrap{width:min(1180px,92%);margin:auto}
+header{overflow:hidden;background:#19292f;color:#fffae9;border-bottom:5px solid #eeb139;position:relative}
+header:after{content:"";height:5px;position:absolute;bottom:0;left:0;right:0;background:repeating-linear-gradient(-55deg,#eeb139 0 13px,transparent 13px 25px)}
+header .wrap{height:151px;display:flex;align-items:center;position:relative}
+.heading{position:relative;z-index:1;display:flex;align-items:center;gap:21px;white-space:nowrap}
+.mark{color:var(--yellow);width:68px}.eyebrow{color:#fbca64;letter-spacing:.16em;font:600 13px/1.8 var(--mono)}
+h1{font-size:clamp(31px,4vw,50px);font-weight:900;letter-spacing:.1em;line-height:1.18}
+.crane{height:156px;position:absolute;bottom:-2px;right:-4px;color:#88a7a7}
+nav{margin:26px 0 16px;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:#939a91;border:1px solid #707a73;box-shadow:0 2px 0 #17241e24}
+nav button{position:relative;display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 4px;background:#f5f3e8;border:0;font-size:16px;font-weight:bold}
+nav button b{font:600 14px var(--mono);color:#6b736e}nav button[aria-pressed=true]{background:var(--yellow);color:#17252a}
+nav button[aria-pressed=true] b{color:inherit}nav button:not([aria-pressed=true]):hover{background:white}
+.work{display:grid;grid-template-columns:1.5fr 1fr;box-shadow:0 9px 20px #3034231c,0 1px 3px #373b2d40}
+figure{background:var(--blue);display:flex;flex-direction:column;min-width:0;color:#f6f9f7;padding:12px}
+figcaption,.strip{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #a1c0cf;padding:10px 15px}
+figcaption strong{font-size:16px;letter-spacing:.03em}figcaption span,.strip span{font-size:13px;color:#d2e3e8}
+#drawing{background:linear-gradient(90deg,#9dcbd41e 1px,transparent 1px),linear-gradient(#9dcbd41e 1px,transparent 1px),linear-gradient(90deg,#9dcbd414 1px,transparent 1px),linear-gradient(#9dcbd414 1px,transparent 1px),#123d56;background-size:90px 90px,90px 90px,18px 18px,18px 18px;min-height:300px;width:100%;display:block;flex:1;border-inline:1px solid #a1c0cf}
+#drawing text{font-family:var(--mono),"Microsoft YaHei UI",sans-serif;font-size:16px;fill:#f1f9fa}#drawing .small{font-size:14px;fill:#cae0eb}
+#drawing .walls{stroke:#89adbc;stroke-width:4;fill:none}#drawing .inner{stroke:#99bfcb;stroke-width:1;stroke-dasharray:16 5 3 5;opacity:.7;fill:none}
+#drawing .axis circle{stroke:#bdd7de;fill:var(--blue)}#drawing .axis text{font-size:14px;text-anchor:middle}
+#drawing .line{stroke:#64e0e7;fill:none;stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
+#drawing .measure{fill:none;stroke:#c7dde3;stroke-width:1.2}#drawing .point{fill:var(--blue);stroke:#fbf4d7;stroke-width:3}
+#south{cursor:pointer}#south:hover .line,#drawing.step-1 #south .line,#drawing.step-3 #south .line{stroke:#ffcd5f;stroke-width:8}
+#drawing.step-2 #south .line{stroke:#ff8c72;stroke-width:4;stroke-dasharray:8 10}#drawing.step-2 #south use[href="#end"]{opacity:.3}
+#drawing.step-1 #north{opacity:.58}#mark-note{display:none;pointer-events:none}
+#drawing:is(.step-1,.step-2,.step-3) #mark-note{display:block}#mark-note path{stroke:#ffd073;fill:none;stroke-width:2.4;stroke-linecap:round}
+#drawing #pencil{fill:#ffdb8a;font:600 20px KaiTi,"STKaiti",serif}
+#drawing.step-2 #mark-note path{stroke:#ff9279}#drawing.step-2 #pencil{fill:#ffab97}
+.strip{font:14px/1.55 var(--mono),"Microsoft YaHei UI",sans-serif}.strip b{color:#ffdb8b}.strip span{flex:none}
+article{position:relative;min-width:0;padding:24px 31px 24px 38px;background:linear-gradient(90deg,#aa9a752b,transparent 20px),var(--paper);display:flex;flex-direction:column}
+article:before{content:"";width:10px;position:absolute;inset:8px auto 8px 7px;background:radial-gradient(circle,#ccd0c8 2.5px,#53605f 3px,transparent 3.5px) center top/10px 32px}
+.ticket{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:3px double #263d42;padding-bottom:9px}
+.ticket strong{letter-spacing:.22em;font-size:17px}.ticket b{font:600 14px var(--mono);color:#874c28}
+.details{margin:0 0 16px;display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--rule);font-size:13px}
+.details div{display:flex;gap:10px;padding:8px 0}.details div+div{border-left:1px solid var(--rule);padding-left:15px}dt{color:#5b6562}
+h2{line-height:1.4;font-size:clamp(24px,2.1vw,30px);margin-bottom:12px;font-weight:800}
+blockquote{font-size:18px;line-height:1.72;font-weight:bold;margin:0 0 10px -.5em}#text{color:#3f5355;font-size:15px;line-height:1.8;margin-bottom:20px}
+.result{margin-top:auto;border:1px solid #888f82;position:relative;background:repeating-linear-gradient(0deg,#77857812 0 1px,transparent 1px 24px)}
+#label{display:block;padding:6px 14px;border-bottom:1px solid var(--rule);font-size:13px;color:#415357}
+.result strong{font:700 clamp(35px,3vw,43px)/1.35 var(--mono);display:block;padding:9px 14px 4px;color:var(--red);letter-spacing:-.04em}
+.result small{font-size:21px;color:var(--ink)}#calc{font:15px/1.5 var(--mono);padding:0 14px 11px;overflow-wrap:anywhere}
+#stamp{position:absolute;right:15px;top:43px;font:800 23px/1.2 KaiTi,"STKaiti",serif;letter-spacing:.13em;transform:rotate(-9deg);color:var(--red);opacity:.87;border:3px double currentColor;padding:5px 4px 4px 7px}
+.actions{display:flex;gap:14px;justify-content:space-between;margin-top:20px}
+.actions button{background:transparent;border:1px solid #818b82;padding:9px 18px;font-weight:bold}
+.actions button:disabled{opacity:.45;cursor:default}#next{background:var(--yellow);border:1px solid #313a36;box-shadow:2px 2px #263630}
+#next:hover{background:#ffcb59}#next:active{box-shadow:none;transform:translate(2px,2px)}
+footer{display:flex;align-items:center;gap:10px;color:#455152;font-size:14px;padding:17px 0 30px}footer:before{content:"";width:33px;height:8px;flex:none;background:repeating-linear-gradient(-55deg,#243337 0 5px,var(--yellow) 5px 10px)}
+@media(max-width:1050px){.crane{right:-100px}.work{grid-template-columns:1.33fr 1fr}article{padding:20px 20px 20px 31px}.details div{gap:7px}}
+@media(max-width:860px){.work{grid-template-columns:1fr}header .wrap{height:116px}.crane{height:121px;right:-95px}.heading{gap:12px}.mark{width:48px}
+nav{margin:18px 0 12px}nav button{gap:9px;font-size:15px;padding:11px 0}#drawing{max-height:450px;min-height:0}article{padding:22px 26px 23px 36px}#text{margin-bottom:16px}}
+@media(max-width:600px){.wrap{width:94%}.eyebrow{font-size:11px;letter-spacing:.07em}header .wrap{height:99px}.mark{display:none}h1{font-size:clamp(25px,7vw,31px)}.crane{height:101px;right:-95px}
+.heading{display:block;margin-left:3px}nav{margin:12px 0 10px;gap:1px}nav button{flex-direction:column;font-size:14px;gap:2px;padding:7px 0}nav button b{font-size:11px}
+figure{padding:7px}figcaption,.strip{padding:7px 9px}figcaption strong{font-size:14px}figcaption span,.strip span{font-size:11px}.strip{font-size:12px}
+#drawing text{font-size:21px}#drawing .small{font-size:19px}#drawing .axis text{font-size:17px}#drawing #pencil{font-size:25px}
+article{padding:15px 16px 19px 28px}article:before{left:5px}.ticket{padding-bottom:5px}.ticket strong{font-size:15px}.ticket b{font-size:12px}
+.details{font-size:12px;margin-bottom:12px}.details div{padding:6px 0;gap:6px}.details div+div{padding-left:10px}h2{font-size:22px;margin-bottom:8px}blockquote{font-size:16px;margin-bottom:6px}
+#stamp{right:12px;top:45px;font-size:20px}#calc{font-size:13px}#text{margin-bottom:14px}.actions{margin-top:14px}footer{font-size:12px}}
+@media(max-width:410px){.crane{height:82px;right:-138px;mask-image:linear-gradient(90deg,transparent 0%,#000 20%)}nav button{font-size:13px}.eyebrow{font-size:10px}.actions button{padding:8px 12px}}
+@media print{nav,.actions,footer{display:none}body{background:white}header .wrap{height:100px}.wrap{width:100%}*{print-color-adjust:exact}.work{box-shadow:none;grid-template-columns:1.35fr 1fr}article{padding:18px 16px 18px 26px}#drawing{min-height:330px}header,.work{break-inside:avoid}}`
 
 function installLesson() {
   const data = JSON.parse(document.getElementById("example").textContent)
@@ -50,18 +71,18 @@ function installLesson() {
   const steps = [
     {
       title: "先翻底稿",
-      question: "二楼冷凝水管，班组报三米七九，旧单怎么只有两米六三？",
+      question: "程工，二楼冷凝水管我报三米七九，怎么到你这张单子上就剩两米六三？",
       text: "底稿跟班组单上的总长一致。两张单子相差 " + meter(missing) + " 米，先把差额圈上。",
       label: "二层 · DN25", value: total, unit: "m", calc: meter(total) + " − " + meter(old) + " = " + meter(missing) + " m",
     }, {
       title: "沿南窗查两截",
-      question: "把二层南窗那趟管指出来，拐弯前后各记了多长？",
+      question: "找二层南窗那趟管。两截从哪儿起、到哪儿止，各取了多长？",
       text: "出机口 " + water[0].netMm + " 毫米，转过去 " + water[1].netMm + " 毫米。每段按米取至两位，再相加。",
       label: "南窗 · 两段合计", value: missing, unit: "m",
       calc: water.map(row => meter(row.storedM)).join(" + ") + " = " + meter(missing) + " m",
     }, {
       title: "试算旧单",
-      question: "先拿掉南窗这两截试算一遍，别动原来的底稿。",
+      question: "先别动原底稿。试算一下，把南窗这两截刨掉还剩多少？",
       text: "只剩北窗那段。把试算另留一份，逐段对照，好查清还有没有别处跟着变。",
       label: "试算副本 · 二层", value: old, unit: "m", calc: meter(total) + " − " + meter(missing) + " = " + meter(old) + " m",
     }, {
@@ -88,6 +109,9 @@ function installLesson() {
       tab.setAttribute("aria-pressed", String(selected))
     }
     for (const key of ["title", "text", "label", "calc", "unit"]) $(key).textContent = step[key]
+    $("stamp").textContent = ["待核", "漏项", "旧单", "已核", "复算"][index]
+    $("pencil").textContent = ["", "漏 " + meter(missing) + " m", "旧单未列", "已补回", ""][index]
+    $("location").textContent = index === 4 ? "标准层" : "二层"
     $("amount").textContent = meter(step.value)
     $("question").textContent = "「" + step.question + "」"
     $("current").textContent = "0" + (index + 1) + " / 05"
@@ -126,12 +150,32 @@ export function lessonPage(data) {
 </head>
 <body>
 <header><div class="wrap">
-<div class="mark">
-<svg aria-hidden="true" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3">
-<path d="M3 7H49V52H3ZM13 17H39V42H13Z"/><g fill="#ff8b50" stroke="#192a32" stroke-width="2">
-<circle cx="13" cy="17" r="5"/><circle cx="39" cy="17" r="5"/><circle cx="13" cy="42" r="5"/><circle cx="39" cy="42" r="5"/></g></svg>
-<div><h1>钢筋混凝土</h1><span>二标段　/　安装班组对量</span></div></div>
-<div class="serial">工程量计算底稿<br>NO. 001　/　平面管线</div>
+<div class="heading">
+<svg aria-hidden="true" class="mark" viewBox="0 0 68 68" fill="none" stroke="currentColor" stroke-width="3">
+<path d="M3 3H65V65H3ZM15 15H53V53H15Z"/><path stroke-width="1.5" d="M15 15L53 53M15 53L53 15"/>
+<g fill="currentColor" stroke="#19292f"><circle cx="15" cy="15" r="7"/><circle cx="53" cy="15" r="7"/><circle cx="15" cy="53" r="7"/><circle cx="53" cy="53" r="7"/></g></svg>
+<div><div class="eyebrow">二标段 / 机电安装班组</div><h1>钢筋混凝土</h1></div></div>
+<svg class="crane" viewBox="0 0 600 157" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+<defs>
+  <pattern id="deck" width="41" height="27" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="41" height="27" fill="#19292f" stroke="none"/><path d="M0 3H41M3 3V27" stroke-width="5"/></pattern>
+  <pattern id="boom" width="26" height="10" patternUnits="userSpaceOnUse"><path stroke="#f4bc50" d="M0 10L13 0 26 10"/></pattern>
+</defs>
+<circle cx="400" cy="89" r="56" fill="#f3b846" stroke="none"/>
+<path opacity=".5" d="M10 157V127H44V112H60V146H80V101H123V135H162V84H205V157M384 154V110H418V77H444V99H493V61H561V148H599"/>
+<g stroke="#f7c04e">
+ <path d="M316 157V39H333V157M316 137L333 120 316 103 333 86 316 69 333 52M333 137L316 120 333 103 316 86 333 69 316 52"/>
+ <path d="M311 41L324 8 333 40M440 40L324 8 83 40M324 8L208 40" stroke-width="1"/>
+ <path d="M58 50L72 40H458V50Z" fill="url(#boom)"/><path d="M425 50V66H454V50M296 50V64H316M175 50V88M181 50V88M172 88H184L180 97H176Z"/>
+ <path d="M178 97L150 116M178 97L206 116"/><rect x="129" y="116" width="99" height="7" fill="#f7c04e"/>
+ <rect x="296" y="50" width="18" height="11" fill="#19292f"/><rect x="426" y="50" width="28" height="15" fill="#f7c04e"/>
+</g>
+<g stroke="#a1b5b3">
+ <path d="M86 157V135H264V157M100 135V126M106 135V126M225 135V126M232 135V126"/>
+ <path d="M346 157V83H493V110H593V157Z" fill="url(#deck)"/>
+ <path d="M352 85V66M358 85V64M394 85V68M400 85V65M435 85V72M442 85V71M477 85V62M483 85V61M521 111V96M527 111V96M562 111V93M568 111V91" stroke-width="1.2"/>
+ <path d="M345 83H494M494 111H596M86 136H265" stroke-width="4"/>
+</g>
+</svg>
 </div></header>
 <main class="wrap">
 <nav aria-label="对量步骤"><button data-step="0"><b>01</b>对单子</button><button data-step="1"><b>02</b>查南窗</button>
@@ -139,12 +183,13 @@ export function lessonPage(data) {
 <div class="work">
 <figure><figcaption><strong id="sheet"></strong><span>示意图 · 尺寸单位 mm</span></figcaption>
 <svg id="drawing" viewBox="0 0 620 430" xmlns="http://www.w3.org/2000/svg" aria-label="冷凝水管和矩形风管中心线示意">
-  <defs><g id="end"><circle class="point" r="5" fill="#fffefa" stroke="#076875" stroke-width="3"/></g>
-  <g id="unitA"><rect x="-36" y="-21" width="72" height="42" rx="2" fill="#f4f4e9" stroke="#65817e" stroke-width="2"/>
-    <path d="M-25 -11H25M-25 0H25M-25 11H25" stroke="#65817e"/></g></defs>
+  <defs><g id="end"><circle class="point" r="5" fill="#123d56" stroke="#fbf4d7" stroke-width="3"/></g>
+  <g id="unitA"><rect x="-36" y="-21" width="72" height="42" rx="2" fill="#1d5067" stroke="#c0e0e8" stroke-width="2"/>
+    <path d="M-25 -11H25M-25 0H25M-25 11H25" stroke="#afcfda"/></g></defs>
   <path class="walls" d="M50 52H150M260 52H562V375H455M330 375H50ZM45 46H155M254 46H568V381H451M334 381H44V46"/>
   <path class="measure" d="M146 45H264V55H146ZM326 372H458V382H326Z"/>
-  <path class="inner" d="M23 213H593M306 20V404"/>
+  <path class="inner" d="M31 213H593M306 28V406"/>
+  <g class="axis"><circle cx="21" cy="213" r="13"/><text x="21" y="218">B</text><circle cx="306" cy="17" r="13"/><text x="306" y="22">2</text></g>
   <g id="water">
     <g id="north">
       <use href="#unitA" x="103" y="118"/>
@@ -158,14 +203,15 @@ export function lessonPage(data) {
       <use href="#unitA" x="105" y="311"/>
       <path class="line" d="M141 311H240V186"/><use href="#end" x="141" y="311"/><use href="#end" x="240" y="311"/><use href="#end" x="240" y="186"/>
       <path class="measure" d="M141 326V356M240 326V356M141 343H240M136 348l10 -10M235 348l10 -10M254 186H296M254 311H296M282 186V311M277 191l10 -10M277 316l10 -10"/>
-      <text text-anchor="middle" x="190" y="335">306.8</text>
+      <text text-anchor="middle" x="190" y="364">306.8</text>
       <text x="301" y="254">851.4</text>
-      <text class="small" x="174" y="296">S1</text><text class="small" x="196" y="253">S2</text>
+      <text class="small" x="174" y="296">S1</text><text class="small" x="176" y="253">S2</text>
       <text x="79" y="272">南窗</text><text x="410" y="316">DN25</text><path class="measure" d="M395 311H333L240 275"/>
     </g>
   </g>
+  <g id="mark-note"><path d="M117 302Q118 282 150 278L211 277Q215 233 218 189C223 151 267 159 263 188L262 306Q259 330 225 329L143 329Q116 328 114 309M269 177Q337 147 388 189M286 159L269 177L294 179"/><text id="pencil" x="397" y="196" transform="rotate(-6 397 196)"></text></g>
   <g id="duct" style="display:none">
-    <path d="M105 289H420A65 65 0 0 0 485 224V99M105 349H420A125 125 0 0 0 545 224V99" fill="none" stroke="#65817e" stroke-width="2"/>
+    <path d="M105 289H420A65 65 0 0 0 485 224V99M105 349H420A125 125 0 0 0 545 224V99" fill="none" stroke="#afcfda" stroke-width="2"/>
     <path class="line" d="M105 319H420A95 95 0 0 0 515 224V99"/>
     <use href="#end" x="105" y="319"/><use href="#end" x="420" y="319"/><use href="#end" x="515" y="224"/><use href="#end" x="515" y="99"/>
     <path class="measure" d="M105 276V241M420 276V241M105 257H213M300 257H420M100 262l10 -10M415 262l10 -10M330 187H383L487 291M420 224H515M420 224V319M472 99H423M472 224H423M437 99V224M432 104l10 -10M432 229l10 -10"/>
@@ -178,12 +224,14 @@ export function lessonPage(data) {
 <div class="strip"><b id="sum"></b><span>水平投影</span></div>
 </figure>
 <article aria-live="polite">
-  <b id="current"></b><h2 id="title"></h2><blockquote id="question"></blockquote><p id="text"></p>
-  <div class="result"><label id="label"></label><strong><span id="amount"></span> <small id="unit"></small></strong><p id="calc"></p></div>
+  <div class="ticket"><strong>安装工程量核对单</strong><b id="current"></b></div>
+  <dl class="details"><div><dt>班组</dt><dd>机电安装</dd></div><div><dt>部位</dt><dd id="location">二层</dd></div></dl>
+  <h2 id="title"></h2><blockquote id="question"></blockquote><p id="text"></p>
+  <div class="result"><span id="label"></span><span id="stamp" aria-hidden="true"></span><strong><span id="amount"></span> <small id="unit"></small></strong><p id="calc"></p></div>
   <div class="actions"><button id="prev">←　上一步</button><button id="next">下一步　→</button></div>
 </article>
 </div>
-<footer>点击南窗或上方步骤查看数量变化。</footer>
+<footer>点图上南窗那趟管，或沿核对单逐步查量。</footer>
 </main>
 <script type="application/json" id="example">${snapshot}</script>
 <script>(${installLesson.toString()})()</script>

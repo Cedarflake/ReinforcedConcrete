@@ -1,0 +1,36 @@
+name: 工程量差异
+description: 定位长度、面积、数量、倍数或分组不一致的原因。
+title: "[对量] "
+labels: ["对量差异", "计量规则"]
+body:
+  - type: markdown
+    attributes:
+      value: 请用小样复现，保留单位、尺寸和步骤。不要提交原工程、原图、登录信息、锁号、客户名称或包含个人目录的日志。
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 填写操作系统、工具版本、Node.js 版本。使用工程文件时请补充文件格式和保存软件版本。
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: 管段与计算条件
+      description: 给出最少的几组坐标或尺寸，注明单位、断面、扣长和楼层倍数。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期计算式和结果
+      description: 写出单段取值、单层结果和楼层展开过程。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 列出返回的长度、面积或差额，区分几何量、取值与显示值。
+    validations:
+      required: true

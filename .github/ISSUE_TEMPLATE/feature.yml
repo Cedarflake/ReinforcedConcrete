@@ -1,0 +1,29 @@
+name: 新能力或格式
+description: 提议增加一种工程格式、建模操作或核量方式。
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: 请用小样复现，保留单位、尺寸和步骤。不要提交原工程、原图、登录信息、锁号、客户名称或包含个人目录的日志。
+  - type: textarea
+    id: task
+    attributes:
+      label: 现场要做什么
+      description: 从一项具体的读图、算量或对量工作说起。
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: 输入和期望输出
+      description: 说明已有资料、希望读取或写入的对象，以及如何复核。
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 最小示例
+      description: 优先使用重新构造的几个点或管段，附上必要的尺寸、单位、区域和楼层倍数。
+    validations:
+      required: false

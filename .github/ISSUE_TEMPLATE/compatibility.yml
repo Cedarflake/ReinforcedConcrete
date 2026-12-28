@@ -1,0 +1,43 @@
+name: 工程兼容
+description: 工程能打开，但读不到明细、管段或无法另存。
+title: "[兼容] "
+labels: ["工程兼容", "适配器"]
+body:
+  - type: markdown
+    attributes:
+      value: 请用小样复现，保留单位、尺寸和步骤。不要提交原工程、原图、登录信息、锁号、客户名称或包含个人目录的日志。
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 填写操作系统、工具版本、Node.js 版本。使用工程文件时请补充文件格式和保存软件版本。
+    validations:
+      required: true
+  - type: textarea
+    id: action
+    attributes:
+      label: 操作步骤
+      description: 从打开工程到出现问题，按顺序写出执行的操作。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 实际结果
+      description: 记录卡住的步骤、可用操作和简短错误信息。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+      description: 写清应看到哪张图上的哪种对象。
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 最小示例
+      description: 优先使用重新构造的几个点或管段，附上必要的尺寸、单位、区域和楼层倍数。
+    validations:
+      required: false
