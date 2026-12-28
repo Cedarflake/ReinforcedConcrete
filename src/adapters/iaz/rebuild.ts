@@ -7,7 +7,7 @@ import { draftRows, identifier, nextShapeKey, revisePipes, view } from "./pipes.
 import type { RowDraft } from "./pipes.js"
 import { record, revisePoint } from "./records.js"
 
-function structuralChanges(layout: Layout, changes: ProjectChanges) {
+export function structuralChanges(layout: Layout, changes: ProjectChanges) {
   const lines = new Map(layout.lines.map(p => [p.id, p]))
   const existingIds = new Set(layout.drawing.graphics.map(p => p.id))
   const added = new Set<string>()
@@ -59,7 +59,7 @@ function ordered(layout: Layout, drafts: RowDraft[]) {
   return current
 }
 
-function assemble(layout: Layout, drafts: RowDraft[]) {
+export function assemble(layout: Layout, drafts: RowDraft[]) {
   const { drawing } = layout
   const data = drawing.data
   const paths = ordered(layout, drafts)

@@ -38,6 +38,7 @@ export interface Drawing {
   links: number
   linkEnd: number
   records: number
+  backgroundName: string
   areas: DrawingArea[]
   graphics: Graphic[]
   systems: Map<string, { name: string; header: Buffer }>
@@ -83,12 +84,12 @@ function readAreas(data: Buffer, end: number, tableId: string) {
   ensure(span(data, cursor, 8).equals(ints(1000, 1)), "必须是单张已导入的底图")
   const [key, a] = field(data, cursor + 14)
   guid(key)
-  const [, b] = field(data, a)
+  const [backgroundName, b] = field(data, a)
   const [unit, c] = field(data, b + 18)
   const [scale, d] = field(data, c)
   ensure(unit === "mm" && scale === "1:1" && int(data, d + 4) === 1000 && int(data, d + 26) === 1000,
     "只允许在毫米制、比例 1:1 的图纸上写入")
-  return { areas, records: d + 48 }
+  return { areas, backgroundName, records: d + 48 }
 }
 
 export function within(area: DrawingArea, p: Point) {

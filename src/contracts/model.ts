@@ -11,7 +11,7 @@ const coord = z.number().min(-1e8).max(1e8)
 // 同类型数对用单一 items 和固定长度发布，兼容不接受元组式 items 数组的客户端。
 const pair = (unit: z.ZodType<number, number>) =>
   z.array(unit).length(2).transform(([a, b]): [number, number] => [a, b])
-const point = pair(coord)
+export const point = pair(coord)
 const dim = integer(1, 50000)
 export const section = pair(dim)
 const distance = z.number().min(0).max(1e9)
@@ -25,8 +25,13 @@ export const segment = z.strictObject({
 const report = z.strictObject({
   sheet, kind, spec: text(32), quantity: z.number().min(0).max(1e10), unit: z.enum(["m", "m²"]),
 })
+export const equipment = z.strictObject({
+  id: text(128), area: sheet, handle: z.string().regex(/^[\da-fA-F]{1,16}$/).toUpperCase(), position: point, name: group, category: text(64).optional(),
+  specification: text(120), unit: text(16), multiplier: integer(1, 500), includeInSummary: z.boolean().default(true),
+  code: z.string().regex(/^\d{12}$/).optional(),
+})
 export const project = z.strictObject({
-  title: text(80), segments: z.array(segment).max(1200), report: z.array(report).max(1200).optional(),
+  title: text(80), equipment: z.array(equipment).max(3000).optional(), segments: z.array(segment).max(1200), report: z.array(report).max(1200).optional(),
 })
 
 export const edits = {

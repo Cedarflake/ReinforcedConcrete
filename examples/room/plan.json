@@ -1,0 +1,99 @@
+{
+  "entities": [
+    {
+      "path": "A1",
+      "kind": "BlockReference",
+      "block": "FC-U",
+      "at": [450, 500],
+      "layer": "EQUIP"
+    },
+    {
+      "path": "A2",
+      "kind": "BlockReference",
+      "block": "FC-U",
+      "at": [2250, 500],
+      "layer": "EQUIP"
+    },
+    {
+      "path": "B1",
+      "kind": "Text",
+      "text": "FC-01",
+      "at": [450, 550],
+      "height": 95,
+      "layer": "NOTE"
+    },
+    {
+      "path": "B2",
+      "kind": "Text",
+      "text": "FC-01",
+      "at": [2250, 550],
+      "height": 95,
+      "layer": "NOTE"
+    },
+    {
+      "path": "B3",
+      "kind": "Text",
+      "text": "400×200",
+      "at": [1200, 1830],
+      "height": 95,
+      "layer": "NOTE"
+    },
+    {
+      "path": "B4",
+      "kind": "Text",
+      "text": "检修区",
+      "at": [900, 2200],
+      "height": 95,
+      "layer": "NOTE"
+    },
+    {
+      "path": "C1",
+      "kind": "Segment",
+      "layer": "DRAIN",
+      "at": [450, 500],
+      "end": [450, 1100]
+    },
+    {
+      "path": "C2",
+      "kind": "Segment",
+      "layer": "DRAIN",
+      "at": [450, 1100],
+      "end": [2250, 1100]
+    },
+    {
+      "path": "C3",
+      "kind": "Segment",
+      "layer": "DRAIN",
+      "at": [2250, 1100],
+      "end": [2250, 500]
+    },
+    {
+      "path": "D1",
+      "kind": "Segment",
+      "layer": "AIR",
+      "at": [400, 1650],
+      "end": [2800, 1650]
+    },
+    {
+      "path": "E1",
+      "kind": "Segment",
+      "layer": "VALVE",
+      "at": [1200, 1500],
+      "end": [1200, 1750]
+    },
+    {
+      "path": "E2",
+      "kind": "Segment",
+      "layer": "VALVE",
+      "at": [1400, 1500],
+      "end": [1400, 1750]
+    },
+    {
+      "path": "E3",
+      "kind": "Segment",
+      "layer": "VALVE",
+      "at": [1500, 1500],
+      "end": [1500, 1750]
+    }
+  ]
+}

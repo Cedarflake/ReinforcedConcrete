@@ -79,13 +79,21 @@ export interface ProjectSnapshot {
   capabilities: Capabilities
 }
 
+export interface Calibration {
+  baseline: Uint8Array
+  template: Uint8Array
+  clips: Array<{ area: string; stream: string }>
+  handles: Map<string, string>
+}
+
 export interface FormatAdapter {
   readonly id: string
   readonly label: string
   readonly extensions: readonly string[]
   readonly maxBytes: number
   read(data: Uint8Array): ProjectSnapshot
-  revise(data: Uint8Array, changes: ProjectChanges): Uint8Array
+  lineId?(table: string, id: string): string
+  revise(data: Uint8Array, changes: ProjectChanges, context?: Calibration): Uint8Array
 }
 
 export interface Candidate {

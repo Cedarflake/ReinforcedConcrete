@@ -1,0 +1,40 @@
+import type { FormatAdapter, Workspace } from "./ports.js"
+import type { Marker, PointGroup, SiteProfile, Source } from "./site.js"
+
+export interface Asset {
+  file: string
+  sha256?: string
+}
+
+export interface Image {
+  type: "image"
+  mimeType: "image/jpeg" | "image/png"
+  data: string
+}
+
+export interface SitePorts {
+  profile: SiteProfile
+  workspace?: Workspace
+  formats: readonly FormatAdapter[]
+  read(asset: Asset, maxBytes: number): Uint8Array
+  digest(input: string | Uint8Array): string
+  image(data: Uint8Array): Image
+  decodeBase64(data: string): Uint8Array
+  render(strokes: Stroke[], width: number, height: number): Uint8Array
+  dwg(asset: Asset | undefined, task: string, input: object, workspaceFile?: boolean): unknown
+  labels(input: Uint8Array, entry: Source): Marker[]
+  mark(input: Uint8Array, entry: Source, groups: PointGroup[]): Uint8Array
+  table(data: Uint8Array, file: string, sheet?: string): unknown
+  workbook(tables: SheetData[]): Uint8Array
+}
+
+export interface SheetData {
+  sheet: string
+  rows: (string | number)[][]
+}
+export interface Stroke {
+  points: number[][]
+  color: number
+  thickness: number
+  closed?: boolean
+}

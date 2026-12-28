@@ -29,7 +29,7 @@ function device() {
 }
 
 // 三条独立的 1 m 风管分成两个规格，保留节点和识别线两套表示，以便单独模拟错配。
-export function ventilationFixture(fault?: "dimension" | "root" | "reverse" | "drawing") {
+export function ventilationFixture(fault?: "dimension" | "root" | "reverse" | "drawing", complete = false) {
   const fan = device()
   const header = join(u16(0x3e99), ints(1020), blank(12), text(id("label")), blank(22),
     text("通风系统:" + zone), blank(118), text(system), blank(4))
@@ -80,5 +80,20 @@ export function ventilationFixture(fault?: "dimension" | "root" | "reverse" | "d
   }
   const attribute = join(ints(2114), blank(10), uuidBytes(system), blank(26), ints(cad.length), ...cad, ints(1000),
     blank(14), ints(nodes.length), ...nodes, blank(209), ints(3), text(zone))
-  return fixture({ contents: { shapes, links, records, xml, attribute } })
+  if (!complete) return fixture({ contents: { shapes, links, records, xml, attribute } })
+  const styles = samples.map((s, i) => join(ints(1002), blank(10), u16(0x301), ints(i + 1, 1, 0, 0, -1),
+    blank(1), text(s.width + "*" + s.height)))
+  const full = join(text(".DOCATR"), blank(288), ints(1), attribute, ints(1001), blank(10), ints(1, 1),
+    floats(3000), text(id("floor")), blank(44), ints(0, 1002), blank(392), ints(styles.length), ...styles, ints(1000), blank(128))
+  const manager = join(blank(91), ints(1, 1002), blank(26), text(zone), ints(1), blank(1), text("1:1"), ints(0, 1), blank(34))
+  return fixture({ contents: { shapes, links, records, xml, attribute: full, manager,
+    background: "workshop", clip: testClip } })
+}
+
+export const testClip = Buffer.alloc(16, 2).toString("base64")
+
+export function cleanEquipment(background = "workshop") {
+  const fan = device()
+  return fixture({ contents: { shapes: [fan.shape], links: [fan.link], records: [fan.item], xml: fan.xml,
+    background, attribute: join(text(".DOCATR"), blank(288), ints(0)) } })
 }

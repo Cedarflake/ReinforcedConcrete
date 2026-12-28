@@ -4,7 +4,7 @@ import { edits, id, integer, kind, section, text } from "./model.js"
 import { fingerprint, page } from "./operations.js"
 
 export const fileName = text(210).describe("工程目录内的文件名，不带路径。")
-const rowEdit = z.strictObject({
+export const rowEdit = z.strictObject({
   rowId: text(480), area: text(256),
   set: z.strictObject({
     name: text(120).optional(), category: text(64).optional(), specification: text(120).optional(),

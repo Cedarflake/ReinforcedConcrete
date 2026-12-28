@@ -4,6 +4,7 @@ import type { Patch } from "./codec.js"
 import type { Graphic } from "./drawing.js"
 
 interface Binding {
+  handle: string
   path: Graphic
   spec: number
   width: number
@@ -29,7 +30,7 @@ function centerlines(raw: Buffer, start: number, paths: Graphic[]) {
     const length = arc ? 40 : 32
     ensure(span(raw, geo, length).equals(span(path.shape, path.included ? 139 : 161, length)),
       "识别线与工程图形的位置不一致")
-    edges.set(path.edge, { path, spec: after + 4, width: width + 6, ends: new Map() })
+    edges.set(path.edge, { handle, path, spec: after + 4, width: width + 6, ends: new Map() })
     pos = geo + length
   }
   ensure(int(raw, pos) === 1000, "识别线结束位置异常")
@@ -135,5 +136,5 @@ export function network(raw: Buffer, system: string, area: string, paths: Graphi
       ...[...entry.ends.values()].map(({ offset }) => ({ offset, length: 16, value: floats(...size) })),
     ]
   }
-  return { resize }
+  return { start, end, resize, handle: (id: string) => bindings.get(id)?.handle }
 }

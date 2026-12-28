@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url"
 import ts from "typescript"
 import { z } from "zod"
 
+import { createLocalSession } from "../runtime.js"
 import type { Model, Point } from "../src/contracts/model.js"
 import type { Store } from "../src/contracts/ports.js"
 import { localPorts } from "../src/adapters/local.js"
@@ -191,7 +192,7 @@ test("执行入口和标准输入输出对同一实例给出相同数量，通�
   assert.deepEqual(replies.map(r => r.id), [1, 2, 3, 4, 5, 6, 7])
   assert.equal(replies[0].error?.code, -32002)
   assert.equal(replies[1].result?.protocolVersion, "2025-06-18")
-  assert.deepEqual(replies[2].result?.tools, session().tools)
+  assert.deepEqual(replies[2].result?.tools, createLocalSession().tools)
   assert.equal(replies[3].result?.isError, true)
   assert.deepEqual(replies[4].result?.structuredContent, v)
   assert.equal(replies[5].result?.structuredContent?.count, 2)
@@ -224,7 +225,7 @@ test("分层检查禁止核心访问文件、网络、运行时和外层实现",
     domain: ["domain", "contracts"],
     contracts: ["contracts", "zod"],
     application: ["domain", "contracts", "application", "zod"],
-    adapters: ["domain", "adapters", "contracts", "node:crypto", "node:fs", "node:url", "node:path",
+    adapters: ["domain", "adapters", "node:child_process", "contracts", "node:crypto", "node:fs", "node:url", "node:path",
       "node:zlib", "zod", "iconv-lite", "@xmldom/xmldom"],
     interfaces: ["interfaces", "application", "contracts", "node:events", "node:process"],
   }

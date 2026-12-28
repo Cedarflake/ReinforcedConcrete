@@ -12,6 +12,10 @@
 
 [JSON 适配器](../src/adapters/json.ts) 是一个较短的示例。[安装算量适配器](../src/adapters/iaz) 将文件目录、共享明细、图形、计量关联、通风节点和工程重组分开处理。`test/support/fixture.ts` 只构造测试需要的最小数据结构。兼容性验收还需要在使用者本地，用真实软件保存的工程独立核对。
 
+## 登记本机资料
+
+62 个工具都在仓库内注册。不同项目的图源、预设、工程版本、清单、台账和报表通过 [JSON 配置](workspace.md)传入。`--profile` 使用数据文件。图纸与表格读写由 [SitePorts](../src/contracts/site-ports.ts) 提供，依赖可替换。安装算量适配器支持按需传入标定样本，缺失时保留基础的工程文件操作。
+
 ## 只在本机增加专用操作
 
 如果一组操作依赖本机软件、项目目录或内部资料，可以在启动时显式传入 `--extension`。它为标准流模式添加工具，不改变仓库内置的格式列表。独立使用仓库时可完全省略。扩展会在同一个 Node 进程执行，拥有该进程的权限，只加载已审查的本地模块。`--projects` 约束内置工程操作，无法限制扩展自己的文件访问范围。
@@ -40,7 +44,7 @@ node dist/ruler.js --projects D:/Takeoff/Working --extension D:/Tools/local-tool
 
 ## 在已有的 Node.js 程序中使用
 
-构建后可直接导入运行时。`openTools` 返回同一份工具清单和调用函数，导入模块不会启动标准输入监听。需要启用工程目录或扩展时给它传 `{ projects, extension }`，两项均为可选的本机绝对路径。
+构建后可直接导入运行时。`openTools` 返回同一份工具清单和调用函数，导入模块不会启动标准输入监听。需要启用工程目录或扩展时给它传 `{ projects, profile, extension }`，三项均为可选的本机绝对路径。
 
 ```js
 import { openTools } from "./dist/runtime.js"

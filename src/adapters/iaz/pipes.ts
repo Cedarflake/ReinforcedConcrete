@@ -41,8 +41,11 @@ export function validateZone(layout: Layout, s: Segment) {
   ensure(encode(s.group).length <= 64 && encode(s.sheet).length <= 240, "名称超过工程格式长度限制")
 }
 
+export function lineId(table: string, label: string) {
+  return /^\{[a-f0-9-]{36}\}$/i.test(label) ? guid(label) : newId(table, "line/" + label)
+}
 export function identifier(layout: Layout, label: string) {
-  return /^\{[a-f0-9-]{36}\}$/i.test(label) ? guid(label) : newId(layout.table.id, "line/" + label)
+  return lineId(layout.table.id, label)
 }
 
 export function pipeGraphic(layout: Layout, s: Segment, id: string, key: number): Graphic {
@@ -100,7 +103,7 @@ function groupKey(row: Fields) {
   return JSON.stringify([row.Qy, row.Xmmc, row.Gg])
 }
 
-export function revisePipes(layout: Layout, rows: RowDraft[], changes: ProjectChanges, allocate: () => number) {
+export function revisePipes(layout: Layout, rows: RowDraft[], changes: ProjectChanges, allocate: () => number, template?: Layout) {
   const removed = new Set(changes.remove ?? [])
   const edited = new Set((changes.replace ?? []).map(s => s.id))
   const affected = new Set<string>()
@@ -132,7 +135,11 @@ export function revisePipes(layout: Layout, rows: RowDraft[], changes: ProjectCh
       const raw = areaHeader(s.sheet, parentId)
       const parent = index < 0 ? { id: parentId, name: s.sheet, raw, size: raw.length, standard: true }
         : rows[index].parent
-      const fields = { UniqueID: newId(layout.table.id, "length/" + key), Xmmc: s.group, Flm: s.group,
+      const templates = template?.rows.filter(r => r.record.kind === "pipe" && groupKey(r.record.row) === key) ?? []
+      ensure(templates.length <= 1, "标定工程有重复的管道分组")
+      const source = templates[0]
+      if (source) ensure(multiplier(source.record.row.Jss) === repeat && source.record.included, "风管标定工程的管道倍数或汇总条件不符")
+      const fields = { UniqueID: source?.item.rowId ?? newId(layout.table.id, "length/" + key), Xmmc: s.group, Flm: s.group,
         Gg: spec, Dw: "m", Gcl: "0", Jss: repeat > 1 ? "(0)*" + repeat + "[倍数]" : "0", Qy: s.sheet }
       target = { parent, fields, paths: [], changed: true }
       groups.set(key, target)
@@ -159,6 +166,7 @@ export function revisePipes(layout: Layout, rows: RowDraft[], changes: ProjectCh
 }
 
 export function view(row: RowDraft) {
+  if (!row.existing && row.paths[0]?.kind === "point") return Buffer.alloc(24)
   if (row.existing && (!row.changed || row.existing.record.kind === "point")) return row.existing.record.view
   return viewFor(row.paths)
 }

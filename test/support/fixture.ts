@@ -35,6 +35,9 @@ interface Contents {
   records: Buffer[]
   xml: string
   attribute?: Buffer
+  manager?: Buffer
+  clip?: string
+  background?: string
 }
 
 export interface FixtureOptions {
@@ -68,7 +71,7 @@ export function fixture({ name = "车间", area = "夹层", scale = "1:1", shift
   const tx = join(text("TXMODEL"), ints(2014), text(name), ints(0), text("TXMD1"), blank(32),
     text(sheet.slice(1, -1)), blank(83), ints(1000), blank(18), ints(contents.shapes.length), ...contents.shapes,
     blank(178), packet, ints(contents.links.length), ...contents.links,
-    ints(0, 1000), blank(14), ints(1), region, ints(1000, 1), blank(6), text(newId(owner, "view")), text("base"),
+    ints(0, 1000), blank(14), ints(1), region, ints(1000, 1), blank(6), text(newId(owner, "view")), text(contents.background ? "workshop.dwg" : "base"),
     blank(18), text("mm"), text(scale), blank(4), ints(1000), blank(18), ints(1000), blank(14),
     ints(contents.records.length), ...contents.records, text(), blank(3), ints(-1, 0))
   const compressed = deflateSync(tx)
@@ -84,7 +87,18 @@ export function fixture({ name = "车间", area = "夹层", scale = "1:1", shift
   ])
   if (contents.attribute) {
     const attr = deflateSync(contents.attribute)
-    files.set(documentStream, join(blank(125), ints(1, 1, 2109, attr.length), attr))
+    const index = contents.manager ? deflateSync(contents.manager) : undefined
+    const count = index ? 2 : 1
+    files.set(documentStream, join(blank(125), ints(count, count, 2109, attr.length), attr,
+      index ? join(ints(609, index.length), index) : blank(0)))
+  }
+  if (contents.background) {
+    const drawing = deflateSync(join(ints(1011), blank(10), text("workshop.dwg"), text(contents.background)))
+    files.set(Buffer.alloc(16, 1).toString("base64"), join(ints(drawing.length), drawing))
+    if (contents.clip) {
+      const part = deflateSync(join(ints(1011), blank(10), text(), text(area), text("B2"), text("B3"), text("B4")))
+      files.set(contents.clip, join(ints(part.length), part))
+    }
   }
   const raw = archive(files)
   if (corrupt) raw[30 + "Ps_GclDataIndex".length] ^= 1

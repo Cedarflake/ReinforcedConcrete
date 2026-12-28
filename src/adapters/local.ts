@@ -47,7 +47,7 @@ export function localPorts(): MemoryPorts {
   }
 }
 
-function regularFile(path: string, limit: number) {
+export function regularFile(path: string, limit: number) {
   const info = lstatSync(path, { throwIfNoEntry: false })
   if (!info?.isFile() || info.isSymbolicLink() || info.size > limit || info.size === 0)
     throw new Error("文件不存在、为空、超出大小上限或不是普通文件")

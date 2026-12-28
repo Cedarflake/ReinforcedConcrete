@@ -1,0 +1,25 @@
+import { registry } from "../contracts/operations.js"
+import type { SitePorts } from "../contracts/site-ports.js"
+import { auditOperations } from "./audit.js"
+import { deliveryOperations } from "./delivery.js"
+import { drawingOperations } from "./drawings.js"
+import { measureOperations } from "./measure.js"
+import { modelOperations } from "./models.js"
+import { pricingOperations } from "./pricing.js"
+import { reportOperations } from "./reports.js"
+import { routeOperations } from "./routes.js"
+import { site } from "./site.js"
+
+export function createWorkspace(ports: SitePorts) {
+  const current = site(ports)
+  return registry({
+    ...drawingOperations(current),
+    ...measureOperations(current),
+    ...modelOperations(current),
+    ...routeOperations(current),
+    ...pricingOperations(current),
+    ...reportOperations(current),
+    ...auditOperations(current),
+    ...deliveryOperations(current),
+  })
+}

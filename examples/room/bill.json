@@ -1,0 +1,12 @@
+[
+  {
+    "trade": "air",
+    "code": "030701009901",
+    "name": "风机盘管",
+    "features": "吊顶内安装 FC-01",
+    "unit": "台",
+    "quantity": 2,
+    "quota": "A-01",
+    "pilot": true
+  }
+]

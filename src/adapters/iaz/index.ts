@@ -1,15 +1,18 @@
 import type { FormatAdapter, ProjectSnapshot } from "../../contracts/ports.js"
 import type { ProjectChanges } from "../../contracts/projects.js"
 import { Archive } from "./archive.js"
+import { calibrated } from "./calibrated.js"
 import { drawingBlocks, ensure, identify, mib, replaceBlock, splice, UnknownLayout } from "./codec.js"
 import { readDrawing } from "./drawing.js"
 import { ventilation } from "./ducts.js"
 import { linkRows } from "./model.js"
+import { lineId } from "./pipes.js"
 import { documentStream, mainStream, quantity, sharedTables, updateShared } from "./quantities.js"
 import type { SharedTable } from "./quantities.js"
 import { rebuild } from "./rebuild.js"
+import { ventilationDocument } from "./ventilation-document.js"
 
-function inspectNative(archive: Archive, tables: SharedTable[]) {
+export function inspectNative(archive: Archive, tables: SharedTable[]) {
   const active = tables.filter(t => t.title !== "零星项目")
   ensure(active.length === 1 && tables.every(t => t.document === active[0].document) &&
     active[0].records.length <= 2000, "当前仅开放单图纸表工程的原生编辑")
@@ -72,22 +75,33 @@ function inspect(archive: Archive, expected?: ProjectChanges): ProjectSnapshot {
 }
 
 export const iazAdapter: FormatAdapter = {
-  id: "iaz", label: "安装算量工程", extensions: [".iAz"], maxBytes: 128 * mib,
+  lineId, id: "iaz", label: "安装算量工程", extensions: [".iAz"], maxBytes: 128 * mib,
   read(data) {
     return inspect(new Archive(data))
   },
-  revise(data, changes) {
+  revise(data, changes, context) {
     const archive = new Archive(data)
     const { table, layout, main, block } = inspectNative(archive, sharedTables(archive))
     const duct = changes.resizeDucts ? ventilation(archive, layout) : undefined
-    const { content, fields, document } = rebuild(layout, changes, duct)
+    function reference(bytes: Uint8Array) {
+      const archive = new Archive(bytes)
+      return { archive, layout: inspectNative(archive, sharedTables(archive)).layout }
+    }
+    const batch = context ? calibrated({ archive, layout }, reference(context.baseline), reference(context.template),
+      changes, context) : undefined
+    const { content, fields, document } = batch ?? rebuild(layout, changes, duct)
     const xml = updateShared(archive.read(table.stream), table, fields)
-    const updates = new Map([
+    const updates = new Map<string, Buffer>([
       [mainStream, splice(main, [replaceBlock(block, content)])], [table.stream, xml],
     ])
     if (document) updates.set(documentStream, document)
-    const file = archive.withUpdates(updates)
-    const result = inspect(new Archive(file), changes)
+    const file = archive.withUpdates(updates, batch?.clips)
+    const copy = new Archive(file)
+    const result = inspect(copy, changes)
+    if (batch && result.lines.some(line => line.kind === "duct")) {
+      const { layout } = inspectNative(copy, sharedTables(copy))
+      ventilationDocument(copy, layout)
+    }
     ensure(result.tables.find(t => t.id === table.id)?.rows === fields.length, "副本重读后的工程行数异常")
     return file
   },

@@ -158,7 +158,7 @@ test("启动时才接入本机扩展，重名中止，标准流保留图像与�
   await assert.rejects(withExtension(server(), path("duplicate.mjs")), /冲突/)
   await assert.rejects(withExtension(server(), "extension.mjs"))
   const runtime = await openTools({ projects: root, extension: path("extension.mjs") })
-  assert.equal(runtime.tools.length, 17)
+  assert.equal(runtime.tools.length, 63)
   assert.deepEqual(runtime.call("inspect_project", { file }), server().call("inspect_project", { file }))
   assert.throws(() => runtime.call("unregistered", {}))
   const requests = [
@@ -176,7 +176,7 @@ test("启动时才接入本机扩展，重名中止，标准流保留图像与�
   const response = child.stdout.trim().split("\n").map(line =>
     z.object({ result: z.record(z.string(), z.unknown()) }).parse(JSON.parse(line)).result)
   assert.equal(response.length, requests.length)
-  assert.equal(z.array(z.unknown()).parse(response[1].tools).length, 17)
+  assert.equal(z.array(z.unknown()).parse(response[1].tools).length, 63)
   assert.deepEqual(response[2].structuredContent, { ok: true })
   const extensionResult = await runtime.call("show_area", {})
   assert.ok("metadata" in extensionResult)
@@ -195,7 +195,7 @@ test("工具清单以定长数组描述数对，坐标、截面和扣长可由�
       assert.ok(value.items && typeof value.items === "object" && !Array.isArray(value.items), name)
       if ("minItems" in value && value.minItems === 2) {
         assert.ok("maxItems" in value && value.maxItems === 2)
-        assert.ok("type" in value.items && ["integer", "number"].includes(String(value.items.type)))
+        assert.ok("type" in value.items && ["integer", "number", "string"].includes(String(value.items.type)))
         pairs.add(name)
       }
     }
@@ -205,7 +205,8 @@ test("工具清单以定长数组描述数对，坐标、截面和扣长可由�
     assert.ok("inputSchema" in tool)
     visit(tool.inputSchema, tool.name)
   }
-  assert.deepEqual([...pairs].sort(), ["open_model", "plan_change", "plan_project_changes", "save_project_copy"])
+  assert.deepEqual([...pairs].sort(), ["apply_ducts", "export_assist_dwg", "measure_run", "open_model", "plan_change",
+    "plan_ducts", "plan_project_changes", "preview_takeoff", "save_project_copy"])
   const water = changes.add[0]
   const open = (fields: object) => call("open_model", { model: { title: "车间", segments: [{ ...water, ...fields }] } })
   for (const fields of [

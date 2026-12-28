@@ -99,7 +99,7 @@ function part(p: Path, from: number, to: number): Path {
   return { ...p, angle, sweep, start: at(angle), end: at(angle + sweep), length }
 }
 
-export function splitAtCuts(p: Path, cuts: Point[] = []) {
+export function splitAtCuts(p: Path, cuts: Point[] = [], allowEmpty = false) {
   const merged: Point[] = []
   for (const [start, end] of [...cuts].sort((a, b) => a[0] - b[0])) {
     if (!(start >= 0 && start < end && end <= p.length + 1e-6 && start < p.length))
@@ -115,6 +115,6 @@ export function splitAtCuts(p: Path, cuts: Point[] = []) {
     cursor = b
   }
   if (p.length - cursor > 1e-6) kept.push(part(p, cursor, p.length))
-  if (!kept.length) throw new Error("全部扣除的管段请单独移除")
+  if (!allowEmpty && !kept.length) throw new Error("全部扣除的管段请单独移除")
   return { kept, removed: merged.map(([a, b]) => part(p, a, b)) }
 }

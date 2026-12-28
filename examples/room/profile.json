@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "title": "检修间",
+  "sources": [
+    {
+      "id": "plan",
+      "kind": "drawing",
+      "file": "plan.json",
+      "sample": true,
+      "scope": "检修间安装平面",
+      "mmPerUnit": 1,
+      "frames": [
+        {
+          "id": "M-01",
+          "bounds": [0, 0, 3200, 2500],
+          "title": "检修间",
+          "building": "东区"
+        }
+      ],
+      "symbols": [
+        {
+          "preset": "fans",
+          "code": "030701009901",
+          "block": "FC-U"
+        }
+      ],
+      "runs": [
+        {
+          "preset": "supply",
+          "sheet": "M-01",
+          "runs": [
+            {
+              "id": "supply",
+              "segments": [
+                "D1"
+              ],
+              "labels": [
+                "B3"
+              ],
+              "cuts": [
+                {
+                  "target": "D1",
+                  "boundaries": [
+                    "E1",
+                    "E2"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "id": "west",
+          "floor": "1",
+          "sheet": "M-01",
+          "category": "branch",
+          "handle": "C1",
+          "sourcePaths": [
+            "C1",
+            "C2"
+          ],
+          "segments": [
+            {
+              "id": "W-1",
+              "kind": "pipe",
+              "sheet": "M-01",
+              "group": "冷凝水",
+              "diameter": 32,
+              "from": [450, 500],
+              "to": [450, 1100]
+            },
+            {
+              "id": "W-2",
+              "kind": "pipe",
+              "sheet": "M-01",
+              "group": "冷凝水",
+              "diameter": 32,
+              "from": [450, 1100],
+              "to": [2250, 1100]
+            }
+          ]
+        },
+        {
+          "id": "east",
+          "floor": "1",
+          "sheet": "M-01",
+          "category": "branch",
+          "handle": "C3",
+          "sourcePaths": [
+            "C3"
+          ],
+          "segments": [
+            {
+              "id": "E-1",
+              "kind": "pipe",
+              "sheet": "M-01",
+              "group": "冷凝水",
+              "diameter": 32,
+              "from": [2250, 1100],
+              "to": [2250, 500]
+            }
+          ]
+        },
+        {
+          "id": "supply",
+          "floor": "1",
+          "sheet": "M-01",
+          "category": "air",
+          "handle": "D1",
+          "sourcePaths": [
+            "D1",
+            "E1",
+            "E2",
+            "B3"
+          ],
+          "segments": [
+            {
+              "id": "D-1",
+              "kind": "duct",
+              "sheet": "M-01",
+              "group": "送风",
+              "size": [400, 200],
+              "from": [400, 1650],
+              "to": [1200, 1650]
+            },
+            {
+              "id": "D-2",
+              "kind": "duct",
+              "sheet": "M-01",
+              "group": "送风",
+              "size": [400, 200],
+              "from": [1400, 1650],
+              "to": [2800, 1650]
+            }
+          ]
+        }
+      ],
+      "presets": {
+        "air": [
+          "supply"
+        ]
+      }
+    },
+    {
+      "id": "room",
+      "kind": "project",
+      "file": "room.json",
+      "drawing": "plan",
+      "sample": true,
+      "offset": [0, 0],
+      "labels": [
+        {
+          "handle": "B1",
+          "area": "M-01",
+          "position": [450, 550],
+          "anchor": [450, 550],
+          "text": "FC-01"
+        },
+        {
+          "handle": "B2",
+          "area": "M-01",
+          "position": [2250, 550],
+          "anchor": [2250, 550],
+          "text": "FC-01"
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "code": "030701009901",
+      "source": "plan",
+      "sheet": "M-01",
+      "paths": [
+        "A1",
+        "A2"
+      ],
+      "block": "FC-U",
+      "markerHandles": [
+        "B1",
+        "B2"
+      ],
+      "specification": "FC-01"
+    }
+  ],
+  "bill": [
+    {
+      "trade": "air",
+      "code": "030701009901",
+      "name": "风机盘管",
+      "features": "吊顶内安装 FC-01",
+      "unit": "台",
+      "quantity": 2,
+      "quota": "A-01",
+      "pilot": true
+    }
+  ],
+  "rates": [
+    {
+      "id": "A-01",
+      "name": "风机盘管",
+      "unit": "10台",
+      "factor": 10,
+      "price": 1250,
+      "components": {
+        "人工": 1100,
+        "辅材": 150
+      },
+      "materials": [
+        {
+          "name": "吊架",
+          "unit": "套",
+          "amount": 10
+        }
+      ]
+    }
+  ],
+  "risers": [
+    {
+      "id": "R-1",
+      "diameter": 32,
+      "levels": [
+        {
+          "floor": 1,
+          "elevationMm": 250
+        },
+        {
+          "floor": 2,
+          "elevationMm": 3850
+        },
+        {
+          "floor": 3,
+          "elevationMm": 7450
+        }
+      ]
+    }
+  ],
+  "reports": [
+    {
+      "id": "summary",
+      "type": "quantities",
+      "source": "room",
+      "file": "quantities.json"
+    },
+    {
+      "id": "tender",
+      "type": "boq",
+      "file": "bill.json"
+    }
+  ]
+}
