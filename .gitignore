@@ -1,0 +1,17 @@
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/package.json
+!/ruler.mjs
+!/index.html
+!/src/
+!/src/**/
+!/src/**/*.mjs
+!/examples/
+!/examples/site.json
+!/examples/omit-south.json
+!/test/
+!/test/*.test.mjs
+!/docs/
+!/docs/architecture.md

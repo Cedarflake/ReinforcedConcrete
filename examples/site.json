@@ -1,0 +1,80 @@
+{
+  "title": "二标段安装班组",
+  "segments": [
+    {
+      "id": "S1",
+      "sheet": "L2",
+      "group": "南窗",
+      "kind": "pipe",
+      "diameter": 25,
+      "from": [0, 0],
+      "to": [306.8, 0]
+    },
+    {
+      "id": "S2",
+      "sheet": "L2",
+      "group": "南窗",
+      "kind": "pipe",
+      "diameter": 25,
+      "from": [306.8, 0],
+      "to": [306.8, 851.4]
+    },
+    {
+      "id": "N1",
+      "sheet": "L2",
+      "group": "北窗",
+      "kind": "pipe",
+      "diameter": 25,
+      "from": [0, 1690],
+      "to": [2631.4, 1690]
+    },
+    {
+      "id": "D1",
+      "sheet": "L3",
+      "group": "展架",
+      "kind": "duct",
+      "size": [500, 250],
+      "from": [0, 0],
+      "to": [1800, 0],
+      "repeat": 3
+    },
+    {
+      "id": "D2",
+      "sheet": "L3",
+      "group": "展架",
+      "kind": "duct",
+      "size": [500, 250],
+      "from": [1800, 0],
+      "to": [2200, 400],
+      "center": [1800, 400],
+      "sweep": 90,
+      "repeat": 3
+    },
+    {
+      "id": "D3",
+      "sheet": "L3",
+      "group": "展架",
+      "kind": "duct",
+      "size": [500, 250],
+      "from": [2200, 400],
+      "to": [2200, 1400],
+      "repeat": 3
+    }
+  ],
+  "report": [
+    {
+      "sheet": "L2",
+      "kind": "pipe",
+      "spec": "DN25",
+      "quantity": 3.79,
+      "unit": "m"
+    },
+    {
+      "sheet": "L3",
+      "kind": "duct",
+      "spec": "500×250",
+      "quantity": 15.44,
+      "unit": "m²"
+    }
+  ]
+}

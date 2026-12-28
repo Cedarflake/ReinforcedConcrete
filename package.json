@@ -1,0 +1,15 @@
+{
+  "name": "reinforced-concrete",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "钢筋混凝土 · 安装工程管线对量练习",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node ruler.mjs",
+    "demo": "node ruler.mjs demo",
+    "test": "node --test test/ruler.test.mjs"
+  }
+}
