@@ -1,7 +1,7 @@
 import type { FormatAdapter, Workspace } from "./ports.js"
 import type { PricingReader } from "./pricing-file.js"
 import type { ModelHints } from "./setup.js"
-import type { Marker, PointGroup, SiteProfile, Source } from "./site.js"
+import type { Marker, PointGroup, QuotaCatalog, SiteProfile, Source } from "./site.js"
 
 export interface Asset {
   file: string
@@ -12,6 +12,13 @@ export interface Image {
   type: "image"
   mimeType: "image/jpeg" | "image/png"
   data: string
+}
+
+export interface QuotaEntry {
+  recordId: number
+  depth: number
+  title: string
+  range: string
 }
 
 export interface SitePorts {
@@ -28,6 +35,7 @@ export interface SitePorts {
   mark(input: Uint8Array, entry: Source, groups: PointGroup[]): Uint8Array
   table(data: Uint8Array, file: string, sheet?: string): unknown
   modelHints(input: Uint8Array): ModelHints
+  quotaDirectory(source: QuotaCatalog | string, expectedSha256?: string): { sha256: string; entries: QuotaEntry[] }
   pricing(input: Uint8Array, file: string): PricingReader
   workbook(tables: SheetData[]): Uint8Array
 }

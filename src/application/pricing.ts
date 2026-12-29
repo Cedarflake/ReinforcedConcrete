@@ -9,6 +9,7 @@ import { normalize } from "../domain/takeoff.js"
 import { billData, checkedBill, selection, verifyInputs } from "./bill.js"
 import { selected } from "./drawing-data.js"
 import { paginate } from "./pagination.js"
+import { catalogRef, catalogReview, quotaQuery } from "./quota-catalog.js"
 import { distinct, requireValue } from "./site.js"
 import type { Site } from "./site.js"
 
@@ -42,8 +43,15 @@ export function pricingOperations(site: Site) {
       const items = paginate(rates.map(r => ({ ...r, baseUnit: basicUnit(r) })), args)
       return { ...items, matched: rates.length, estimate: args.quantity && args.unit ? price(rates[0], args.quantity, args.unit) : undefined }
     }),
-    map_quota: operation(z.strictObject({ ...selection, ...page }), "按清单关联已确认的定额，候选项单列，合计只含明确绑定的基价。", args => {
-      const items = checkedBill(site, args).rows.map(row => matchRate(site, row))
+    query_quota_catalog: quotaQuery(site),
+    map_quota: operation(z.strictObject({ ...selection, ...page, ...catalogRef }),
+    "按清单查定额，合计只含已绑定的基价。可指定登记的 catalog 核对章节、编码提示和子目编号范围。", args => {
+      const { rows } = checkedBill(site, args)
+      const catalog = catalogReview(site, args)
+      const items = rows.map(row => {
+        const lookup = catalog?.review(row)
+        return { ...matchRate(site, row), ...(lookup && { lookup }) }
+      })
       const counts = { bound: 0, candidate: 0, unbound: 0 }
       let cents = 0
       for (const item of items) {
@@ -54,7 +62,7 @@ export function pricingOperations(site: Site) {
         } else if (item.candidates?.length) counts.candidate++
         else counts.unbound++
       }
-      return { counts, base: cents / 100, ...paginate(items, args) }
+      return { counts, base: cents / 100, ...(catalog && { catalogReview: catalog.summary }), ...paginate(items, args) }
     }),
     measure_risers: operation(z.strictObject({ ids: listOfIds.optional(), lowerFloor: floor, upperFloor: floor, ...page }),
       "按登记立管的楼层标高和根数逐层计算净高。可限定起止层，按台账换算安装基价。", args => {

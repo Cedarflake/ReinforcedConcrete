@@ -16,9 +16,11 @@
 
 [计价端口](../src/contracts/pricing-file.ts)单独提供目录和单位工程清单读取。算量工程的图形修改仍由 `FormatAdapter` 处理。[计价适配器](../src/adapters/pricing)按文件类型选择读取器，和安装算量共用只读 ZIP 校验。i20 原生工程、备份和模板只核对版本及模板提示，CJZ 按目录中的文件编号读取分部分项、措施和造价汇总。两种读取器均未提供落盘操作。[核对规则](../src/domain/pricing-check.ts)按完整编码匹配并复核分部分项小计。[费用核对](../src/domain/fees.ts)按文件内的行变量计算加法，拒绝重名变量并保留未经计算的公式。
 
+[定额目录读取器](../src/adapters/pricing/quota-directory.ts)只读取普通 DEKX 中的分类目录，按记录标识、长度、UTF-8 标题、唯一编号和尾部位置校验。压缩包上限 128 MiB，分类目录上限 8 MiB、10 万条。独立目录只对本机配置明确登记的文件生效，读取前核对文件指纹。[章节与区间规则](../src/domain/quota-catalog.ts)仅提供复核依据，计价仍使用已登记的费用行。
+
 ## 登记本机资料
 
-66 个工具都在仓库内注册。不同项目的图源、预设、工程版本、清单、台账和报表通过 [JSON 配置](workspace.md)传入。`--profile` 使用数据文件。图纸与表格读写由 [SitePorts](../src/contracts/site-ports.ts) 提供，依赖可替换。安装算量适配器支持按需传入标定样本，缺失时保留基础的工程文件操作。
+67 个工具都在仓库内注册。不同项目的图源、预设、工程版本、清单、台账和报表通过 [JSON 配置](workspace.md)传入。`--profile` 使用数据文件。图纸与表格读写由 [SitePorts](../src/contracts/site-ports.ts) 提供，依赖可替换。安装算量适配器支持按需传入标定样本，缺失时保留基础的工程文件操作。
 
 [建档向导](../src/application/setup.ts)将目录读取、[坐标配准](../src/domain/registration.ts)、图签候选和[标注规则](../src/application/label-rules.ts)组合为同一个用例。预览只读，保存时重新分析输入、比较计划编号，再核对指纹。输出使用相对路径，可把资料与配置一起转移。
 

@@ -113,7 +113,17 @@ export const reportItem = z.strictObject({
   quantity: z.number(), order: z.string().optional(), part: z.string().optional(), system: z.string().optional(),
   expression: z.string().optional(), multiplier: z.number().optional(), row: integer(1, 1000000).optional(), summary: z.boolean().optional(),
 })
+export const recordId = integer(1, 0xffffffff)
+const quotaCatalog = z.strictObject({
+  id: key, file: fileRef.refine(name => /\.dekx$/i.test(name)), root: text(512).optional(), sha256: fingerprint,
+  assignments: z.array(z.strictObject({
+    code, records: z.array(recordId).min(1).max(32), note: text(512).optional(),
+  })).max(50000).default([]),
+})
+export type QuotaCatalog = z.output<typeof quotaCatalog>
+
 export const sourceProfile = z.strictObject({
+  quotaCatalogs: z.array(quotaCatalog).max(128).default([]),
   pricing: z.array(z.strictObject({ id: key, file: fileRef, sha256: fingerprint })).max(256).default([]),
   inputs: z.array(pinned).max(256).default([]),
   importHeaders: z.array(z.strictObject({ sheet: text(31), values: z.array(text(120)).min(1).max(100) })).length(3).optional(),

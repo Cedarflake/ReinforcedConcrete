@@ -42,7 +42,7 @@ function setup(t: TestContext) {
 test("默认入口和指定配置的标准流都提供相同的独立工具清单", async () => {
   const bare = await openTools()
   const names = bare.tools.map(t => t.name).sort()
-  assert.equal(names.length, 66)
+  assert.equal(names.length, 67)
   assert.equal(new Set(names).size, names.length)
   assert.deepEqual(bare.call("list_reports", {}), { reports: [], count: 0 })
   const exe = fileURLToPath(new URL("../ruler.js", import.meta.url))

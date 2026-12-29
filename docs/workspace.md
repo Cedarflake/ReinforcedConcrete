@@ -1,6 +1,6 @@
 # 把自己的工程交给工具
 
-构建后默认提供 66 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 50 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
+构建后默认提供 67 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 51 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
 
 ## 先试一间检修间
 
@@ -157,7 +157,51 @@ $unit | ConvertTo-Json -Compress | node @entry --profile D:/Takeoff/profile.json
 - `includeFees: true` 另读单位工程费用表。`fees.measured` 是单价措施，`fees.fixed` 是总价措施，两者只累计末级措施项目。`fees.safety` 单列供核对，已包含在总价措施中。`fees.rows` 按文件原有行变量保留金额、费率和计算式。仅复算有明确来源的加法，`difference` 为复算值减汇总金额。`taxDifference` 为规费和税金表同变量金额减汇总金额。缺数、含费率或未知基数的公式不作推算，空差额表示该项未核到。费用表的读取与清单行检索、分页互相独立。
 - `reconcile_pricing` 按完整编码核对本机 `bill` 中的名称、单位、工程量和特征。可用 `trade`、`codes` 或 `pilotOnly` 限定本机清单。默认显示差异，`show` 取 `all` 查看全部对照，取 `extra` 查看交换文件中未配对的行。重复编码、不同位数的编码均不自动合并。`editionCheck` 单独反映清单年份，`flagged` 反映本机未决项。核对过程不回填价格。
 
-## 50 个现场操作
+## 查本机定额目录
+
+将已有的普通 DEKX 定额文件放在工作目录首层，或按下文登记它所在的独立目录。仅使用本机 Node.js 即可检索。以下示例用 PowerShell 按关键词找章节，再按子目编号反查。请把示例中的文件名、章节和编号换成自己的。
+
+```powershell
+$entry = @("dist/ruler.js", "--projects", "D:/Takeoff/Working")
+node @entry call query_quota_catalog
+$ref = @{ catalog = "sample.DEKX" }
+$find = $ref + @{ search = "吊装 支架" }
+$info = $find | ConvertTo-Json -Compress | node @entry call query_quota_catalog - | ConvertFrom-Json
+$info.items | Format-Table recordId,section,title,range
+$find = $ref + @{ quotaId = "AA0009"; expectedSha256 = $info.sha256 }
+$find | ConvertTo-Json -Compress | node @entry call query_quota_catalog -
+```
+
+`section` 选本节及其下级，例如 `A.1` 不含 `A.10`。`recordId` 精确定位记录。`search` 用空格分开多个关键词，要求标题与编号范围合起来包含全部关键词。`quotaId` 仅匹配相同字母前缀、相同数字位数的闭区间，较窄的区间排在前面。`count` 为命中条数，`totalRecords` 为文件总记录数。用 `nextOffset` 作为下次的 `offset` 翻页。
+
+需要按清单回查时，在本机配置顶层增加 `quotaCatalogs` 数组。用上一步返回的文件指纹替换示例指纹。`root` 是可选的本机绝对目录，省略时采用配置的资料根目录。`file` 是该目录下的相对路径。只在配置文件中指定目录，不向工具传路径。依据名称、规格、工作内容和章说明核对后，把本机 `bill` 中的完整编码和目录记录号填入 `assignments`。一个编码需要核对多个范围时，将记录号写在同一个 `records` 数组里。
+
+```json
+{
+  "quotaCatalogs": [{
+    "id": "local",
+    "root": "D:/Takeoff/Library",
+    "file": "sample.DEKX",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "assignments": [
+      { "code": "990000003001", "records": [3], "note": "复核支架安装构造" }
+    ]
+  }]
+}
+```
+
+```powershell
+$review = @{ catalog = "local"; limit = 10 }
+$result = $review | ConvertTo-Json -Compress | node @entry --profile D:/Takeoff/profile.json call map_quota - | ConvertFrom-Json
+$result.catalogReview
+$result.items | ForEach-Object { $_.code; $_.lookup.entries | Format-Table recordId,title,range,codeHints,hintRecordId }
+```
+
+- `catalogReview` 按筛选结果在分页前统计。已定位和未定位的清单行数分别见 `located` 和 `unlocated`。目录标题中的九位编码取自本条或可唯一确定的上级章节，`hintRecordId` 标明来源。至少一条记录的编码提示与清单前九位不同，计入 `differentCodes`。全部没有提示的已定位行计入 `withoutHints`。
+- `outsideRanges` 统计已定位行中，已选或候选子目有编号未落入登记区间的行数。逐项查看 `lookup.differingRecords` 和 `lookup.uncoveredRates`，核实目录版本、工作内容及换算条件。
+- 定额文件只读分类目录。即使范围内仅有一个编号，工具也不据此选价。清单的已选子目、候选和基价仍取自本机台账。更新目录文件后先重新核对指纹与记录号，再更新配置。
+
+## 51 个现场操作
 
 另有 [8 个会话操作](architecture.md#端口与适配器)和 [8 个工程文件操作](projects.md#接到-mcp-客户端)。用 `node dist/ruler.js tools` 查看完整的参数约束、读写标记和简要说明。
 
@@ -175,7 +219,7 @@ $unit | ConvertTo-Json -Compress | node @entry --profile D:/Takeoff/profile.json
 | 风管查量、预览、新增、替换或移除 | `query_ducts`、`preview_ducts`、`plan_ducts`、`apply_ducts` |
 | 同一副本按楼层处理两类管线 | `plan_hvac_floors`、`apply_hvac_floors` |
 | 清单、原图定位与立管 | `build_boq`、`audit_quantities`、`evidence_index`、`measure_risers` |
-| 查定额、换算基价、准备试导入表 | `query_quota`、`map_quota`、`prepare_i20_import`、`reconcile_boq` |
+| 查定额、换算基价、准备试导入表 | `query_quota_catalog`、`query_quota`、`map_quota`、`prepare_i20_import`、`reconcile_boq` |
 | 计价版本、交换文件明细与核对 | `inspect_pricing`、`query_pricing`、`reconcile_pricing` |
 | 工程量报表与交付检查 | `list_reports`、`reconcile_report`、`check_delivery` |
 

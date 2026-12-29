@@ -12,6 +12,7 @@ import { equipmentLabels, markEquipment } from "./iaz/equipment.js"
 import { modelHints } from "./iaz/hints.js"
 import { digest, directory, readJson, regularFile } from "./local.js"
 import { openPricing } from "./pricing/index.js"
+import { readQuotaDirectory } from "./pricing/quota-directory.js"
 import { image, render } from "./raster.js"
 import { readTable, workbook } from "./tables.js"
 
@@ -75,6 +76,21 @@ export function localSite(formats: FormatAdapter[], projects?: string, profileFi
   }
   return {
     profile, workspace, formats, read, digest, image, render, mark, workbook, modelHints, pricing: openPricing,
+    quotaDirectory(source, expectedSha256) {
+      const limit = 128 * mib
+      let bytes: Uint8Array
+      if (typeof source === "string") {
+        if (!workspace || !/\.dekx$/i.test(source)) throw new Error("请在工作目录中选择定额目录文件")
+        bytes = workspace.read(source, limit)
+      } else {
+        const file = source.root ? within(safeRoot(source.root), source.file) : locate(source.file)
+        bytes = regularFile(file, limit)
+      }
+      const sha256 = digest(bytes)
+      if ((typeof source !== "string" && source.sha256 !== sha256) || (expectedSha256 && expectedSha256 !== sha256))
+        throw new Error("定额目录指纹不符，请重新核对文件版本和记录编号")
+      return { sha256, entries: readQuotaDirectory(bytes) }
+    },
     decodeBase64: data => Buffer.from(data, "base64"),
     labels: (input, entry) => /\.iaz$/i.test(entry.file) ? equipmentLabels(input, entry.labelRules) : entry.labels,
     table: readTable,
