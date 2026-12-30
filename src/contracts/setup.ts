@@ -9,7 +9,8 @@ const file = fileRef.refine(value => !value.includes("/"))
 const pair = z.strictObject({ project: file, drawing: file })
 const scale = z.strictObject({ drawing: file, mmPerUnit: z.number().positive().max(1e6) })
 const chosenFrame = z.strictObject({ drawing: file, id: key, multiplier: sizeFactor })
-const approval = z.strictObject({ project: file, ruleId: key, texts: z.array(text(120)).min(1).max(1000) })
+const approvedTexts = z.array(text(120)).min(1).max(1000)
+const approval = z.strictObject({ project: file, ruleId: key, texts: approvedTexts, verticalTexts: approvedTexts.optional() })
 
 export const setupRequest = z.strictObject({
   files: z.array(file).min(1).max(32).optional(),

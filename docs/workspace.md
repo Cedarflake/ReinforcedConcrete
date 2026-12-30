@@ -67,10 +67,24 @@ $plan.skipped
 | 比例和原点 | 以原图中句柄、图层、文字一致的标注核对工程内嵌图。至少三点不共线，所有匹配点在同一等比缩放和平移下误差不超过 0.001 mm。旋转、镜像、坐标不符时不配对。多图均匹配时用 `pairs` 指定 `project`、`drawing`。 |
 | 手工核准的图纸单位 | `mmPerUnit` 为空时，按已知尺寸核对。若图上两点相距 3 个单位，实长为 3000 mm，在 `scales` 中指定 `drawing` 和 `mmPerUnit: 1000`。该值也用于重新核对配对。 |
 | 分区和楼层 | `areas` 中的 `titleMatches` 按图名列出图号线索。选定图框时在 `frames` 中填写 `drawing`、图号 `id`、已核对的楼层倍数 `multiplier`。同名、无边界或未经选择的图框不会登记。 |
-| 设备和引线 | `rules` 列出图层、字高、文字样例和竖排数量。默认全部只读。核对设备型号后，在 `approveLabels` 中填写 `project`、`ruleId` 和准确的 `texts` 数组。仅允许与原图匹配的横排文字。原工程的计数底本和标记条件仍须满足。 |
+| 设备和引线 | `rules` 列出图层、字高、文字样例和竖排数量。默认全部只读。在 `approveLabels` 中填写 `project`、`ruleId` 和型号数组 `texts`。竖排文字另按型号批准。原工程的计数底本和标记条件仍须满足。 |
 | 清单与定额 | 读取工程内的库名，分别显示算量工程清单年份、CJZ 规则和 i20 模板提示。`different` 要复核版本，`unconfirmed` 表示缺少明确依据。 |
 
 要看完整图层、图框、标注规则或分区，在请求中加 `focus`，例如 `{"file":"hall.iAz","section":"rules","offset":0,"limit":30}`。图纸可选 `layers`、`frames`，工程可选 `rules`、`areas`。使用 `detail.nextOffset` 翻页。
+
+同一型号既有横排又有自下向上的 90° 标注时，把允许竖排的型号列入 `verticalTexts`。例如下面的规则允许 FC-01 的两种方向和 FC-02 的横排。将 `ruleId` 换成预览返回的值。
+
+```json
+{
+  "approveLabels": [
+    { "project": "hall.iAz", "ruleId": "0123456789abcdef", "texts": ["FC-01", "FC-02"], "verticalTexts": ["FC-01"] }
+  ]
+}
+```
+
+`verticalTexts` 须是 `texts` 的子集，所选方向的同型号标注都要在原图中找到对应的句柄、图层和文字。已有配置在对应的 `labelRules` 项中添加 `verticalTexts`，同时受 `canMark` 和已有的 `markTexts` 限制。省略 `verticalTexts` 时竖排保持只读。
+
+用 `query_equipment_labels` 分区核对 `degrees`、`handle` 和 `position`。同一设备在不同平面重复标注时，只给计量平面的标注补点。先在纯计数底本上预演，另存后用 `query_quantities` 按规格核对计算式和汇总数量，再按需要建管线。
 
 确认后另存并重开。目录里已有同内容配置时直接复用。资料、选择或指纹变化会使旧计划失效。保留原始配置，既有项目的清单、管线和定额不会自动合并进新配置。
 

@@ -20,7 +20,7 @@ interface Label extends Marker {
   layer: string
   cell: number
   style: string
-  degrees: number
+  degrees: 0 | 90
   anchor: Point
 }
 const signature = join(u16(0x3e87), ints(1011), Buffer.alloc(5), Buffer.from([1]), Buffer.alloc(6))
@@ -41,19 +41,23 @@ function readLabel(raw: Buffer, start: number, drawing: Drawing, rules: LabelRul
   const [style] = field(raw, d + 48)
   const vertical = Math.abs(vx) < 1e-12 && vy === 1
   if (!vertical && (vx !== 1 || vy !== 0)) return
-  const matches: Pick<LabelRule, "ratio" | "canMark" | "markTexts">[] = candidates?.filter(rule => (!rule.style || rule.style === style) &&
+  const matches: LabelRule[] = candidates?.filter(rule => (!rule.style || rule.style === style) &&
     (!rule.height || height === rule.height) && (!rule.cell || Math.abs(rule.cell - cell) < 1e-7) &&
-    (!rule.texts || rule.texts.includes(value))) ?? [{ ratio: 0.67, canMark: false }]
+    (!rule.texts || rule.texts.includes(value))) ?? [{ layer, ratio: 0.67, canMark: false }]
   if (matches.length !== 1 || cell <= 0 || height <= 0) return
   const rule = matches[0]
-  const width = x + cell * rule.ratio * value.length - x
+  const axis = vertical ? y : x
+  const width = axis + cell * rule.ratio * value.length - axis
+  if (width <= 0) return
   const low: Point = [vertical ? x - height : x, y]
   const high: Point = [vertical ? x : x + width, y + (vertical ? width : height)]
   const areas = drawing.areas.filter(area => within(area, low) && within(area, high))
   if (areas.length !== 1) return
+  const canMark = rule.canMark && (!rule.markTexts || rule.markTexts.includes(value)) &&
+    (!vertical || rule.verticalTexts?.includes(value) === true)
   return { handle: handle.toUpperCase(), text: value, area: areas[0].name, width, height, layer, style, cell,
     degrees: vertical ? 90 : 0, anchor: [x, y], position: [vertical ? x - height / 2 : x + width / 2,
-      vertical ? y + width / 2 : y + height / 2], canMark: !vertical && rule.canMark && (!rule.markTexts || rule.markTexts.includes(value)) }
+      vertical ? y + width / 2 : y + height / 2], canMark }
 }
 
 function scan(archive: Archive, drawing: Drawing, rules?: LabelRule[]) {
@@ -125,8 +129,10 @@ function graphic(label: Label, id: string): Graphic {
   const link = Buffer.alloc(tail + 107)
   ints(1006).copy(link)
   link[24] = 11
-  floats(x, y, x, y, label.height).copy(link, 25)
-  floats(label.width).copy(link, 77)
+  // The link stores the axis-aligned extents, while the cross stays upright.
+  const vertical = label.degrees === 90
+  floats(x, y, x, y, vertical ? label.width : label.height).copy(link, 25)
+  floats(vertical ? label.height : label.width).copy(link, 77)
   link[103] = 1
   link[105] = 13
   join(handle, text(id)).copy(link, 117)

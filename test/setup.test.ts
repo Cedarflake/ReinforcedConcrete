@@ -13,6 +13,8 @@ import { z } from "zod"
 import { createLocalSession } from "../runtime.js"
 import { Archive } from "../src/adapters/iaz/archive.js"
 import { encode, floats, ints, join as pack, text, u16 } from "../src/adapters/iaz/codec.js"
+import { inspectNative } from "../src/adapters/iaz/index.js"
+import { mainStream, sharedTables } from "../src/adapters/iaz/quantities.js"
 import { readJson } from "../src/adapters/local.js"
 import { sourceProfile } from "../src/contracts/site.js"
 import { archive, fixture } from "./support/fixture.js"
@@ -109,9 +111,66 @@ test("只开放已批准且原图位置一致的横排文字，保留其他型�
   const mark = { source: project, expectedSha256: result.sha256,
     groups: [{ handles: ["B1"], name: "风机盘管", area: "夹层", text: "FC-01", category: "空调", multiplier: 1, unit: "台" }] }
   assert.equal(inspect("mark_equipment", mark).result.added, 1)
+  assert.throws(() => inspect("mark_equipment", { ...mark, groups: [{ ...mark.groups[0], handles: ["B1", "B4"] }] }),
+    /可写条件/)
   writeFileSync(file(drawing), plan(labels.slice(1)))
   assert.throws(() => inspect("mark_equipment", mark), /指纹/)
   assert.throws(() => call("setup_workspace", { approveLabels }), /未与原图核对/)
+})
+
+test("竖排须按型号单独批准，横竖混合补点后按原图句柄和外接框回读", t => {
+  const { root, file, call } = temporary(t)
+  const ruleId = call("setup_workspace").takeoff[0].rules[0].ruleId
+  const rule = { project, ruleId, texts: ["FC-01"] }
+  const approveLabels = [{ ...rule, verticalTexts: ["FC-01"] }]
+  const before = call("setup_workspace", { approveLabels: [rule] })
+  const preview = call("setup_workspace", { approveLabels })
+  assert.notEqual(preview.planId, before.planId)
+  const saved = call("setup_workspace", { approveLabels, save: true, expectedPlanId: preview.planId }).saved
+  assert.ok(saved)
+  const inspect = createLocalSession(root, file(saved.file)).project
+  const found = inspect("query_equipment_labels", { source: project, canMark: true })
+  assert.deepEqual(found.items.map(r => r.handle), ["B1", "B3", "B4"])
+  const mark = { source: project, expectedSha256: found.sha256,
+    groups: [{ handles: ["B1", "B4"], name: "风机盘管", area: "夹层", text: "FC-01", category: "空调", multiplier: 1, unit: "台" }] }
+  const draft = inspect("mark_equipment", mark)
+  assert.equal(draft.saved, undefined)
+  assert.equal(draft.result.added, 2)
+  assert.throws(() => inspect("mark_equipment", { ...mark, save: true, expectedPlanId: "0".repeat(64) }), /计划/)
+  const apply = { ...mark, save: true, expectedPlanId: draft.planId }
+  const another = { ...apply, groups: [{ ...mark.groups[0], handles: ["B3", "B4"] }] }
+  assert.throws(() => inspect("mark_equipment", another), /计划/)
+  const copy = inspect("mark_equipment", apply).saved
+  assert.ok(copy?.created)
+  assert.equal(inspect("mark_equipment", apply).saved?.created, false)
+  const after = inspect("query_quantities", { source: project, revision: copy.revision }).result
+  assert.equal(after.summary.groups[0].quantity, 2)
+  assert.deepEqual(after.items.map(row => [row.handle, row.position, row.expression]),
+    [["B1", [1183.75, 845], "1"], ["B4", [3055, 2383.75], "1"]])
+  assert.throws(() => inspect("mark_equipment", { ...mark, revision: copy.revision, expectedSha256: copy.sha256 }), /重复/)
+  const archive = new Archive(readFileSync(file(copy.file)))
+  const tables = sharedTables(archive)
+  const { layout } = inspectNative(archive, tables)
+  assert.deepEqual(layout.drawing.graphics.map(g => [g.handle, g.link.readDoubleLE(77), g.link.readDoubleLE(57)]),
+    [["B1", 167.5, 90], ["B4", 90, 167.5]])
+  const original = new Archive(readFileSync(file(project)))
+  for (const name of original.names()) {
+    if (name !== mainStream && !tables.some(t => t.stream === name)) assert.deepEqual(archive.read(name), original.read(name))
+  }
+})
+
+test("未批准、原图缺失或型号不符的竖排标注不会随横排开放", t => {
+  const { file, call } = temporary(t)
+  const ruleId = call("setup_workspace").takeoff[0].rules[0].ruleId
+  const select = (texts: string[], verticalTexts: string[]) =>
+    call("setup_workspace", { approveLabels: [{ project, ruleId, texts, verticalTexts }] })
+  assert.throws(() => select(["FC-02"], ["FC-01"]), /竖排/)
+  assert.throws(() => select(["FC-02"], ["FC-02"]), /竖排/)
+  assert.throws(() => select(["FC-01"], ["FC-01", "FC-01"]), /重复/)
+  writeFileSync(file(drawing), plan(labels.slice(0, 3)))
+  assert.throws(() => select(["FC-01"], ["FC-01"]), /未与原图核对/)
+  const horizontal = call("setup_workspace", { approveLabels: [{ project, ruleId, texts: ["FC-01"] }] })
+  assert.equal(horizontal.takeoff[0].approved, 1)
 })
 
 test("多图匹配、共线、旋转、异常点、未知比例和过期预览不能静默选图", t => {
