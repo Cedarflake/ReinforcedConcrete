@@ -98,7 +98,9 @@ export function audit(site: Site, args: Filter & { details?: boolean; offset?: n
   const { found, evidence, drawings } = loadEvidence(site, new Set(bill.rows.map(r => r.code)))
   const rows = bill.rows.map(row => {
     const { quantity, positions, results } = verifyLinks(evidence.filter(e => e.code === row.code), found)
-    const schedule = results.find(r => r.schedule !== undefined)?.schedule
+    const schedules = new Set(results.flatMap(r => r.schedule === undefined ? [] : [r.schedule]))
+    if (schedules.size > 1) throw new Error(row.code + " 登记了互相矛盾的设备表数量")
+    const schedule = schedules.values().next().value
     const scheduleDelta = schedule !== undefined && quantity !== null ? quantity - schedule : undefined
     const delta = quantity === null ? null : quantity - row.quantity
     return { code: row.code, trade: row.trade, name: row.name, unit: row.unit,
@@ -111,6 +113,7 @@ export function audit(site: Site, args: Filter & { details?: boolean; offset?: n
     linkedCodes: rows.filter(row => row.model?.state === "matched").length,
     incompleteCodes: rows.filter(row => row.model?.state === "incomplete").length,
     scheduleDifferences: rows.filter(r => r.scheduleDelta).length,
+    scheduleDifferenceCodes: rows.filter(r => r.scheduleDelta).map(r => r.code),
     matched: rows.filter(r => r.status === "matched").length,
     different: rows.filter(r => r.status === "different").length,
     unverified: rows.filter(r => r.status === "unverified").length, flagged: bill.flagged },

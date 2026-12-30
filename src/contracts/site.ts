@@ -124,7 +124,25 @@ const quotaCatalog = z.strictObject({
 })
 export type QuotaCatalog = z.output<typeof quotaCatalog>
 
+const placement = { body: placed, marker: handle, area: sheet, sheet, tag: placed, title: placed }
+const equipmentSchedule = z.strictObject({
+  id: key, project: key, name: sheet, specification: text(120), unit: text(24), code: code.optional(),
+  table: z.strictObject({
+    source: key, sheet, tag: placed, model: placed, modelText: sheet.optional(), quantity: placed,
+    unit: placed, unitText: text(24).optional(), parameters: z.array(placed).max(32).optional(),
+    rowTolerance: z.number().nonnegative().optional(),
+    planReference: text(64).refine(s => !/\d/.test(s)).optional(),
+    planRule: z.strictObject({ path: placed, line: text(512) }).optional(),
+  }),
+  positions: z.array(z.strictObject({
+    ...placement, block: sheet, multiplier: sizeFactor,
+    counterpart: z.strictObject({ ...placement, offset: point }).optional(),
+  })).min(1).max(500),
+})
+export type EquipmentSchedule = z.output<typeof equipmentSchedule>
+
 export const sourceProfile = z.strictObject({
+  schedules: z.array(equipmentSchedule).max(500).optional(),
   quotaCatalogs: z.array(quotaCatalog).max(128).default([]),
   pricing: z.array(z.strictObject({ id: key, file: fileRef, sha256: fingerprint })).max(256).default([]),
   inputs: z.array(pinned).max(256).default([]),

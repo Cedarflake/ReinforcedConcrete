@@ -1,6 +1,6 @@
 # 把自己的工程交给工具
 
-构建后默认提供 67 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 51 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
+构建后默认提供 68 个工具。8 个用于会话内的管段底稿，8 个直接处理工程文件，其余 52 个处理图纸、设备、管线、清单和报表。三组共用一个启动入口，不需要另装项目扩展。
 
 ## 先试一间检修间
 
@@ -215,7 +215,7 @@ $result.items | ForEach-Object { $_.code; $_.lookup.entries | Format-Table recor
 - `outsideRanges` 统计已定位行中，已选或候选子目有编号未落入登记区间的行数。逐项查看 `lookup.differingRecords` 和 `lookup.uncoveredRates`，核实目录版本、工作内容及换算条件。
 - 定额文件只读分类目录。即使范围内仅有一个编号，工具也不据此选价。清单的已选子目、候选和基价仍取自本机台账。更新目录文件后先重新核对指纹与记录号，再更新配置。
 
-## 51 个现场操作
+## 52 个现场操作
 
 另有 [8 个会话操作](architecture.md#端口与适配器)和 [8 个工程文件操作](projects.md#接到-mcp-客户端)。用 `node dist/ruler.js tools` 查看完整的参数约束、读写标记和简要说明。
 
@@ -233,6 +233,7 @@ $result.items | ForEach-Object { $_.code; $_.lookup.entries | Format-Table recor
 | 风管查量、预览、新增、替换或移除 | `query_ducts`、`preview_ducts`、`plan_ducts`、`apply_ducts` |
 | 同一副本按楼层处理两类管线 | `plan_hvac_floors`、`apply_hvac_floors` |
 | 清单、原图定位与立管 | `build_boq`、`audit_quantities`、`evidence_index`、`measure_risers` |
+| 设备表、平面图、工程计数和同版报表 | `reconcile_schedule` |
 | 查定额、换算基价、准备试导入表 | `query_quota_catalog`、`query_quota`、`map_quota`、`prepare_i20_import`、`reconcile_boq` |
 | 计价版本、交换文件明细与核对 | `inspect_pricing`、`query_pricing`、`reconcile_pricing` |
 | 工程量报表与交付检查 | `list_reports`、`reconcile_report`、`check_delivery` |
@@ -282,6 +283,36 @@ node dist/ruler.js --projects D:/Takeoff/Input calibrate base.iAz sample.iAz |
 - `prepare_i20_import` 按专业生成分部分项、措施、其他项目三张表，另存含项目特征的 JSON。`importHeaders` 可登记三个表头，分部分项表保留原有五列的名称和顺序。编码以文本保存。
 - `reports` 可登记 `boq` 清单或 `quantities` 构件报表，支持 JSON、XLSX、XLS 和可提取表格的 PDF。参见[清单示例](../examples/room/bill.json)和[构件表](../examples/room/quantities.json)。从 `list_reports` 取 `reportId`，有多个表头时用 `sheet` 选表。构件表按共同的区域、名称、规格和单位对账。数量差按报表减工程计算。清单表按编码查漏项、重复、单位和数量。
 - 交付检查通过 `source`、`revision`、`projectSha256` 和文件自身的 `sha256` 配对。`check_delivery` 的 `pending` 列出未核定的项目，`reportOptions` 用于区分多份报表。原始数据或工程发生变化时请更新对应的配置和指纹。
+
+### 核对设备表与平面图
+
+用 `query_entities` 找出设备表的图号、型号、数量、单位和说明文字。用 `locate_object` 核对平面机体的完整放置路径，用 `query_equipment_labels` 核对工程底图的标注句柄和分区。把已确认的对应关系放进本机配置的 `schedules` 数组。下面的字段与[可运行测试](../test/schedules.test.ts)使用同一组样例。
+
+```json
+{
+  "id": "fans", "project": "job", "name": "通风机", "specification": "F-4", "unit": "台",
+  "table": {
+    "source": "schedule", "sheet": "D-01", "tag": "C4",
+    "model": "C1", "quantity": "C2", "unit": "C3", "parameters": ["C6"],
+    "planRule": { "path": "C5", "line": "本组设备按各层平面展开计量" }
+  },
+  "positions": [{
+    "body": "A1/1", "block": "FAN", "marker": "B1", "multiplier": 3,
+    "sheet": "A-03", "tag": "E1", "area": "标准层", "title": "E2",
+    "counterpart": {
+      "body": "A2/1", "marker": "B2", "offset": [10, 0],
+      "sheet": "B-03", "tag": "E3", "area": "设备定位", "title": "E4"
+    }
+  }]
+}
+```
+
+调用 `reconcile_schedule`，传入 `{"source":"job","ids":["fans"],"details":true}`。省略 `ids` 核对该工程内的全部登记行。选择工作副本时加上 `revision`。需要对报表时传 `reportId`，报表需登记文件和工程指纹，列出分区、名称、规格、单位和数量。多工作表可附 `sheet`。结果按设备分页，`summary` 统计全部所选行。
+
+- `project` 对应工程，工程的 `drawing` 指向平面图。表和图可以分开登记。`table.modelText` 和 `unitText` 可记录表上的完整原文。水平表格可设 `rowTolerance`，限定数量、单位及各参数文字相对型号文字的最大纵坐标差，单位同图纸。核对时也会读出 `parameters` 的原值。
+- 按一台实物登记一个 `positions` 元素。标准层用 `multiplier` 展开。另一张图重复表示同一机体时，把另一处机体和标注放在 `counterpart`。这里的 `offset` 是同一图源中两图的平移量，按绘图单位填写。工具核对机体、朝向及文字平移，并检查另一处未重复汇总。工程图源的 `offset` 另用于从平面图换算到底图毫米坐标。
+- 设备表写台数时，`delta` 为平面展开数减表量。两者不同且设计说明明确按平面取量时，登记 `planRule` 所在文字及整行原文。数量栏直接引用平面图时用 `planReference` 记录该格原文，`quantity` 和 `delta` 均返回 `null`。说明和引用需由编制人按图确认。
+- 确定清单归属后再加 `code`，它对应 `bill` 与 `evidence` 的十二位编码。原始差额在 `audit_quantities` 保留。`check_delivery` 只对有取量依据且逐点核对通过的对应编码消除数量差异提示。其他缺项独立保留。
 
 ### 试传项目特征
 

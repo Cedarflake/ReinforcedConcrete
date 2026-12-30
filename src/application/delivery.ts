@@ -7,6 +7,7 @@ import { audit } from "./audit.js"
 import { publicSource } from "./drawing-data.js"
 import { summary } from "./models.js"
 import { compareProjectReport } from "./reports.js"
+import { checkSchedules, hasScheduleFields } from "./schedules.js"
 import { requireValue, sameDigest } from "./site.js"
 import type { Site } from "./site.js"
 import { checkNative } from "./source-routes.js"
@@ -34,6 +35,7 @@ function delivery(site: Site, args: z.output<typeof query>) {
       agreement: v.projectSha256 && v.sha256 ? "matched" : "unpaired" }
   })
   const result = site.profile.bill.length ? audit(site, { details: !!args.locations, limit: 100 }, doc) : undefined
+  const schedules = checkSchedules(site, doc)?.summary
   const totals = summary(doc.model.rows)
   const pending: string[] = []
   if (!doc.model.capabilities.readLines || totals.unknown) pending.push("工程图形或计量状态未核定")
@@ -42,12 +44,15 @@ function delivery(site: Site, args: z.output<typeof query>) {
   if (!native?.verified) pending.push("缺少一致的原生重存件")
   if (!views.length || views.some(v => v.agreement !== "matched")) pending.push("缺少与版本成对的截图")
   if (result?.summary.incompleteCodes) pending.push("清单设备和工程计数点未全部对应")
-  if (result?.summary.scheduleDifferences) pending.push("图纸数量与设备表存在差异")
+  if (schedules?.needsReview) pending.push("设备表、图纸位置或模型计数待核对")
+  if (schedules && report && !hasScheduleFields(report)) pending.push("设备报表缺少分区、名称、规格或单位")
+  if (result?.summary.scheduleDifferenceCodes.some(code => !schedules?.resolvedCodes.includes(code)))
+    pending.push("图纸数量与设备表存在差异")
   if (!result || result.summary.different || result.summary.unverified || result.summary.flagged) pending.push("清单依据或未决特征待核对")
   return { source: publicSource(doc), sha256: doc.sha256, totalRows: doc.model.rows.length,
     lines: doc.model.lines.length, summary: { ...totals, groups: args.brief ? undefined : totals.groups },
     report, reportOptions: item ? undefined : reports.map(r => ({ id: r.id, title: r.title, sha256: r.sha256 })),
-    native, views, bill: result?.summary, audit: args.brief || !args.details && !args.locations ? undefined : result,
+    native, views, schedules, bill: result?.summary, audit: args.brief || !args.details && !args.locations ? undefined : result,
     agreement: pending.length ? "needsReview" : "matched", pending }
 }
 
