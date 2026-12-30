@@ -18,7 +18,11 @@ const names = {
   quantity: ["工程量", "清单工程量", "清单数量", "清单总量"],
   part: ["部位"], system: ["系统"], expression: ["计算式"], horizontal: ["水平量"], multiplier: ["倍数"], features: ["项目特征", "项目特征描述", "清单特征", "特征描述"],
 }
-type Column = keyof typeof names
+const preparationNames = {
+  ...names, code: [...names.code, "清单号"], unit: [...names.unit, "基本单位"], quantity: [...names.quantity, "数量"],
+  type: ["类型"], quota: ["定额号"], material: ["材料代码"],
+}
+type Column = keyof typeof preparationNames
 type Cell = z.output<typeof cell>
 export interface Parsed {
   values: Partial<Record<Column, string>>
@@ -28,6 +32,7 @@ export interface Parsed {
   summary?: boolean
 }
 export interface TableResult {
+  preparation?: { sections: number; quotas: number; materials: number }
   fields: Column[]
   rows: Parsed[]
   issues: string[]
@@ -37,9 +42,11 @@ const clean = (value: Cell | undefined) => String(value ?? "").trim().replace(/[
 
 function header(row: Cell[], bill: boolean) {
   const columns = new Map<Column, number>()
+  const labels = row.map(value => clean(value).replace(/\s/g, ""))
+  const prepared = bill && ["类型", "清单号", "项目名称", "基本单位", "数量"].every(name => labels.includes(name))
   let ambiguous = false
-  for (const key of Object.keys(names) as Column[]) {
-    const cols = row.flatMap((value, index) => names[key].includes(clean(value).replace(/\s/g, "")) ? [index] : [])
+  for (const [key, aliases] of Object.entries(prepared ? preparationNames : names) as [Column, string[]][]) {
+    const cols = labels.flatMap((value, index) => aliases.includes(value) ? [index] : [])
     if (cols.length > 1) ambiguous = true
     if (cols.length) columns.set(key, cols[0])
   }
@@ -70,10 +77,31 @@ function plain(data: unknown, bill: boolean): TableResult {
     } })) }
 }
 
+function preparationRow(v: Parsed["values"], counts: NonNullable<TableResult["preparation"]>) {
+  if (v.type === "清单") return "bill"
+  const code = v.code ?? ""
+  if (!v.type && !code && !v.quantity && !v.quota && !v.material && (!v.name || v.name === "项目名称"))
+    return "heading"
+  if (v.type === "分部" && !v.quantity && !v.quota && !v.material && !/^\d{12}$/.test(code)) {
+    counts.sections++
+    return "section"
+  }
+  if (!code && v.type === "定额" && v.quota) {
+    counts.quotas++
+    return "quota"
+  }
+  if (!code && v.type === "材料" && v.material) {
+    counts.materials++
+    return "material"
+  }
+  return "unknown"
+}
+
 export function parseTables(data: unknown, isBill: boolean, sheet?: string): TableResult {
   const all = checked(tables, data)
   const rows: Parsed[] = [], issues: string[] = []
   let fields: Column[] | undefined
+  let preparation: TableResult["preparation"]
   for (const t of all) {
     if (sheet && t.sheet !== sheet) continue
     const label = t.sheet ?? "第" + t.page + "页表" + (t.table ?? 1)
@@ -86,6 +114,7 @@ export function parseTables(data: unknown, isBill: boolean, sheet?: string): Tab
     const found = [...columns.keys()].sort()
     if (fields && fields.join() !== found.join()) throw new Error("不同表头请按工作表分开核对")
     fields = found
+    if (columns.has("type")) preparation ??= { sections: 0, quotas: 0, materials: 0 }
     for (let i = start + 1; i < t.rows.length; i++) {
       const row = t.rows[i]
       if (!row.some(cell => clean(cell))) continue
@@ -99,7 +128,12 @@ export function parseTables(data: unknown, isBill: boolean, sheet?: string): Tab
       for (const [key, index] of columns)
         values[key] = key === "features" ? String(row[index] ?? "") : clean(row[index])
       const location = label + " 第" + (t.rowNumbers?.[i] ?? i + 1) + "行"
-      if (/^(?:本页)?(?:合计|总计|小计|累计)$/.test(values.name || values.order || "")) continue
+      if (!values.code && /^(?:本页)?(?:合计|总计|小计|累计)$/.test(values.name || values.order || "")) continue
+      if (preparation) {
+        const kind = preparationRow(values, preparation)
+        if (kind === "unknown") issues.push(location + " 数据准备表类型缺失或与编号不符")
+        if (kind !== "bill") continue
+      }
       const amount = values.quantity ?? ""
       const quantity = Number(amount.replaceAll(",", ""))
       if (!values.name || !/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(amount) ||
@@ -112,7 +146,7 @@ export function parseTables(data: unknown, isBill: boolean, sheet?: string): Tab
     }
   }
   if (!fields || !rows.length) throw new Error("没有可比较的报表行，请核对所选工作表和列名")
-  return { rows, fields, issues }
+  return { rows, fields, issues, ...(preparation && { preparation }) }
 }
 
 export function readReport(site: Site, report: Report, args: { sheet?: string; reportSha256?: string }) {

@@ -306,6 +306,40 @@ test("清单特征缺失和两边均留空时均不计为特征相符", t => {
   assert.equal(empty.agreement, "different")
 })
 
+test("数据准备表只用清单行对量，分部和有独立编号的定额材料分开统计", t => {
+  const { dir, call } = setup(t)
+  const file = "items.xlsx"
+  const sample = read().bill[0]
+  const titles = ["序号", "类型", "清单号", "定额号", "材料代码", "项目名称", "基本单位", "数量", "规格", "备注"]
+  const rows = [
+    ["", "", "", "", "", "项目名称", "计量单位"],
+    ["", "分部", "0101", "", "", "设备安装"],
+    [1, "清单", sample.code, "", "", sample.name, sample.unit, sample.quantity, sample.features, sample.features],
+    [2, "定额", "", "AA0001", "", "安装", "10台", 0.2],
+    [3, "材料", "", "", "A100", "设备", "台", 2],
+  ]
+  function check(input: (number | string)[][], includeFeatures: boolean) {
+    writeFileSync(join(dir, file), workbook([{ sheet: "数据准备表", rows: input }]))
+    return call("reconcile_boq", { file, includeFeatures })
+  }
+  const basic = check([titles, ...rows], false)
+  assert.deepEqual(basic.preparation, { sections: 1, quotas: 1, materials: 1 })
+  assert.equal(basic.actual, 1)
+  assert.equal(basic.matched, 1)
+  assert.equal(basic.featureAudit.notProvided, 1)
+  const strict = check([titles, ...rows], true)
+  assert.equal(strict.agreement, "different")
+  assert.match(strict.issues[0], /数据准备表 第4行 .*未提供项目特征/)
+  const extended = check([[...titles, "项目特征"], ...rows.map(r => [...r, r[1] === "清单" ? sample.features : ""])], true)
+  assert.equal(extended.agreement, "matched")
+  assert.equal(extended.featureAudit.matched, 1)
+  const bad = check([titles, ...rows, [4, "未知", "99"], [5, "分部", sample.code], [6, "定额", "", "", "", "重计"]], false)
+  assert.equal(bad.agreement, "different")
+  assert.equal(bad.issueCount, 3)
+  assert.match(bad.issues[0], /第7行 .*类型/)
+  assert.throws(() => check([["项目名称", "基本单位", "数量", "清单号"], [sample.name, "台", 2, code]], false), /没有可比较/)
+})
+
 test("核对汇总下逐条明细，数量相同但计算式不同仍保留差异", t => {
   const { dir, launch } = setup(t)
   const report = { id: "levels", type: "quantities", source: "room", file: "levels.xlsx" }

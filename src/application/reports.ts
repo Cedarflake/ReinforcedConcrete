@@ -81,7 +81,8 @@ function compareBill(data: TableResult, expected: BillRow[], required = false) {
   }
   for (const code of byCode.keys()) if (!occurrences.has(code)) issues.push("报表中缺少 " + code)
   return { agreement: issues.length ? "different" : "matched", expected: expected.length, actual: data.rows.length,
-    matched: exact, featureAudit, issueCount: issues.length, issues: issues.slice(0, 100) }
+    matched: exact, featureAudit, ...(data.preparation && { preparation: data.preparation }),
+    issueCount: issues.length, issues: issues.slice(0, 100) }
 }
 
 function incomingBill(site: Site, args: z.output<typeof billQuery>, file: string) {
@@ -136,7 +137,7 @@ export function reportOperations(site: Site) {
     prepare_i20_import: operation(z.strictObject({ ...transfer, save: z.boolean().optional(), expectedPlanId: fingerprint.optional() }),
       "按专业预演和另存试导入表。includeFeatures 为真时，在工程量后追加项目特征描述列。",
       args => publishImport(site, args), true),
-    reconcile_boq: operation(billQuery, "核对试表、登记报表或工作目录下的回传表 file。includeFeatures 为真时要求逐项核对项目特征。", args => {
+    reconcile_boq: operation(billQuery, "核对试表、登记报表或工作目录下的回传表 file，支持数据准备表的清单行。includeFeatures 为真时要求逐项核对项目特征。", args => {
       if (args.file) return incomingBill(site, args, args.file)
       if (!args.reportId) return workspaceBills(site, args)
       const item = requireValue(site.reports.get(args.reportId), "请从 list_reports 选择清单")
