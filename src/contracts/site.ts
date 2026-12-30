@@ -49,6 +49,7 @@ export const labelRule = z.strictObject({
 })
 export const marker = z.strictObject({
   width: z.number().positive().optional(), height: z.number().positive().optional(),
+  degrees: z.literal([0, 90]).optional(),
   handle, area: sheet, position: point, anchor: point.optional(), text: text(120), canMark: z.boolean().default(true),
 })
 export const pointGroup = z.strictObject({

@@ -32,7 +32,7 @@ internal sealed partial class DwgQuery
 
     private readonly HashSet<string> markedTexts = new(StringComparer.OrdinalIgnoreCase);
 
-    private sealed record OverlayLabel(string Handle, string Text, double Width, double Height);
+    private sealed record OverlayLabel(string Handle, string Text, double Width, double Height, int Degrees = 0);
     private sealed record OverlayFields(bool includeInSummary, int multiplier, string name, string specification, string unit);
     private sealed record OverlayRow(string Id, int Number, string Area, string Quantity, OverlayFields Fields);
     private sealed record LabelPosition(OverlayLabel Label, OverlayRow Row, double X, double Y);
@@ -44,7 +44,8 @@ internal sealed partial class DwgQuery
         Require(input.Points.Count <= 3000 && input.Sha256.Length == 64, "请核对标记数目和工程版本。");
         foreach (var point in input.Points)
         {
-            Require(point.Label.Width > 0 && point.Label.Height > 0 && point.Label.Text?.Length is > 0 and <= 120 &&
+            Require(point.Label.Degrees is 0 or 90 && point.Label.Width > 0 && point.Label.Height > 0 &&
+                point.Label.Text?.Length is > 0 and <= 120 &&
                 double.IsFinite(point.X) && double.IsFinite(point.Y), "计数标记字段无效。");
             markedTexts.Add(point.Label.Handle);
         }
@@ -68,18 +69,24 @@ internal sealed partial class DwgQuery
             using var border = new Pen(ink, 2.4f);
             using var brush = new SolidBrush(ink);
             if (!included) border.DashStyle = DashStyle.Dash;
-            float w = Math.Max(12, (float)(mark.Label.Width * scale + 14));
-            float h = Math.Max(12, (float)(mark.Label.Height * scale + 12));
+            bool vertical = mark.Label.Degrees == 90;
+            float length = (float)(mark.Label.Width * scale);
+            float height = (float)(mark.Label.Height * scale);
+            float w = vertical ? height + 12 : length + 14;
+            float h = vertical ? length + 14 : height + 12;
             var bounds = new RectangleF(x - w / 2, y - h / 2, w, h);
-            if (w > 27)
+            if (length > 13)
             {
                 graphics.DrawRectangle(halo, bounds.X, bounds.Y, w, h);
                 graphics.DrawRectangle(border, bounds.X, bounds.Y, w, h);
                 using var text = new GraphicsPath();
                 text.AddString(mark.Label.Text, heiFont.FontFamily, (int)FontStyle.Regular, 64, PointF.Empty, StringFormat.GenericTypographic);
                 var glyphs = text.GetBounds();
-                float sx = (w - 14) / glyphs.Width, sy = Math.Max(3, h - 12) / glyphs.Height;
-                using var position = new Matrix(sx, 0, 0, sy, bounds.X + 7 - glyphs.X * sx, y - (glyphs.Y + glyphs.Height / 2) * sy);
+                float sx = length / glyphs.Width, sy = Math.Max(3, height) / glyphs.Height;
+                float cx = (glyphs.X + glyphs.Width / 2) * sx, cy = (glyphs.Y + glyphs.Height / 2) * sy;
+                using var position = vertical
+                    ? new Matrix(0, -sx, sy, 0, x - cy, y + cx)
+                    : new Matrix(sx, 0, 0, sy, x - cx, y - cy);
                 text.Transform(position);
                 graphics.FillPath(Brushes.MidnightBlue, text);
                 labelsDrawn++;
@@ -107,7 +114,7 @@ internal sealed partial class DwgQuery
             labels.Add(new {
                 handle = mark.Label.Handle, rowId = item.Id, rowNumber = item.Number, area = item.Area,
                 name = item.Fields.name, specification = item.Fields.specification, quantity = item.Quantity, unit = item.Fields.unit,
-                includeInSummary = included, center = new[] { mark.X, mark.Y }
+                includeInSummary = included, degrees = mark.Label.Degrees, center = new[] { mark.X, mark.Y }
             });
         }
         return new {

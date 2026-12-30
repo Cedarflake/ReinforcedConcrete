@@ -392,6 +392,31 @@ test("辅助图导出只保留两条净线和一条文字，保存后可从新�
   assert.equal(measured.totals.lengthM, 2.2)
 })
 
+test("DWG 核量图按计数文字方向绘制，旋转不移动设备中心", { skip: !existsSync(bridge) }, t => {
+  const { dir, call, launch } = setup(t)
+  const preview = call("export_assist_dwg", request)
+  const copy = call("export_assist_dwg", { ...request, save: true, expectedPlanId: preview.planId }).saved
+  assert.ok(copy)
+  writeFileSync(join(dir, "room.json"), readFileSync(new URL("../../examples/room/room.json", import.meta.url)))
+  const render = (degrees?: number) => {
+    const label = { handle: "B1", text: "FC-01", area: "M-01", position: [450, 550], width: 300, height: 100, degrees }
+    const inspect = launch({ version: 1, sources: [
+      { id: "plan", kind: "drawing", file: copy.dwg.file },
+      { id: "room", kind: "project", file: "room.json", drawing: "plan", offset: [0, 0], labels: [label] },
+    ] })
+    const value = inspect("preview_dwg", { ...drawing, bounds: [0, 0, 3200, 2500], width: 800, equipment: project })
+    const { items } = z.object({ equipment: z.object({ items: z.array(z.object({
+      handle: z.string(), degrees: z.number(), center: z.array(z.number()),
+    })) }) }).parse(value.metadata.result).equipment
+    assert.deepEqual(items, [{ handle: "B1", degrees: degrees ?? 0, center: [450, 550] }])
+    return value.metadata.sha256
+  }
+  const flat = render()
+  assert.equal(render(0), flat)
+  assert.notEqual(render(90), flat)
+  assert.throws(() => render(45))
+})
+
 test("可从干净目录建立初始配置并检查三种输入结构", t => {
   const dir = folder(t)
   for (const file of ["room", "plan", "quantities", "profile"]) writeFileSync(join(dir, file + ".json"),

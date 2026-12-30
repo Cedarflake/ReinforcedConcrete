@@ -258,7 +258,7 @@ $result.items | ForEach-Object { $_.code; $_.lookup.entries | Format-Table recor
 
 用 `query_ducts` 或 `query_condensate` 回读副本时，可传 `traceSource: true`。工具将当前页的工程坐标还原到图纸，逐段检查端点、弧线和风管截面。每个位置号的 `sourcePaths` 列出原图放置路径。水管可另填 `centerlines`，只用这些中心线核对位置。`pipeEvidence` 可登记设备接口 `outlet`、汇入点图元 `junction`、管径标注 `label` 和引线 `leader` 的放置路径。按汇入点分段时，工具会核对分段端点在干管上的位置及支管端点。风管通过 `handle` 关联核量预设，再按原图的扣长边界复算净段。多个预设共用同一中心线时在位置号中填写 `runPreset`。单段的 `matchesSource` 比较登记值，`trace.checks` 比较本次读到的原图。无定位或无截面依据的检查项返回 `null`。
 
-`preview_dwg` 的 `equipment` 使用工程记录中的计数点。标注带 `anchor` 时，工具会核对原图文字及其坐标。坐标单位通过图纸的 `mmPerUnit` 换算，工程的 `offset` 与聚焦范围 `span` 均用毫米。
+`preview_dwg` 的 `equipment` 使用工程记录中的计数点。标注带 `anchor` 时，工具会核对原图文字及其坐标。坐标单位通过图纸的 `mmPerUnit` 换算，工程的 `offset` 与聚焦范围 `span` 均用毫米。DWG 核量图的型号和外框随标注旋转，行号和倍数保持水平。更新后请重新构建读图组件，检查 `result.equipment.items` 中竖排点的 `degrees` 为 90。
 
 ### 安装算量工程的标定
 

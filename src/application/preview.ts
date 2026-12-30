@@ -54,7 +54,8 @@ function overlay(site: Site, doc: Document, requested?: Options["equipment"]) {
       throw new Error("原图与工程底图的标注或导入平移量不一致 " + handle)
     const text = label?.text ?? (row.specification || row.name)
     return {
-      Label: { Handle: handle, Text: text, Width: (label?.width ?? Math.max(60, text.length * 56)) / scale,
+      Label: { Handle: handle, Text: text, Degrees: label?.degrees ?? 0,
+        Width: (label?.width ?? Math.max(60, text.length * 56)) / scale,
         Height: (label?.height ?? 150) / scale },
       X: (position[0] - dx) / scale, Y: (position[1] - dy) / scale,
       Row: { Id: row.rowId, Number: row.rowNumber, Area: row.area, Quantity: row.quantity, Fields: {
