@@ -265,9 +265,50 @@ node dist/ruler.js --projects D:/Takeoff/Input calibrate base.iAz sample.iAz |
 
 - `bill` 登记专业、十二位编码、名称、特征、单位和数量。`flags` 保留未决内容。`evidence` 以编码关联图纸、图号、计数路径 `paths`、辅助依据 `support`、每处数量 `each` 和展开倍数 `multiplier`。位置的图元句柄与设备文字不同时，按 `paths` 的顺序填写 `markerHandles`。同一设备跨图重复表达时，可登记 `counterpart`。
 - `rates` 采用本地定额台账。按基本单位输入工程量，例如定额单位为 10 台，`unit` 填 `10台`、`factor` 填 10，`baseUnit` 填 `台`。费用按分换算。`quota` 是已选子目，`candidates` 只列待选项。`risers` 按楼层标高差、根数和管径计算。
-- `prepare_i20_import` 按专业生成分部分项、措施、其他项目三张表，项目特征另存 JSON。`importHeaders` 可指定三个表头。先核对首行和项目数，传 `save: true` 和 `expectedPlanId` 后用 `reconcile_boq` 回读。编码作为文本保存。实际导入和组价在计价软件中完成。
+- `prepare_i20_import` 按专业生成分部分项、措施、其他项目三张表，另存含项目特征的 JSON。`importHeaders` 可登记三个表头，分部分项表保留原有五列的名称和顺序。编码以文本保存。
 - `reports` 可登记 `boq` 清单或 `quantities` 构件报表，支持 JSON、XLSX、XLS 和可提取表格的 PDF。参见[清单示例](../examples/room/bill.json)和[构件表](../examples/room/quantities.json)。从 `list_reports` 取 `reportId`，有多个表头时用 `sheet` 选表。构件表按共同的区域、名称、规格和单位对账。数量差按报表减工程计算。清单表按编码查漏项、重复、单位和数量。
 - 交付检查通过 `source`、`revision`、`projectSha256` 和文件自身的 `sha256` 配对。`check_delivery` 的 `pending` 列出未核定的项目，`reportOptions` 用于区分多份报表。原始数据或工程发生变化时请更新对应的配置和指纹。
+
+### 试传项目特征
+
+用同一组清单分别试传原格式和带特征的工作簿。默认分部分项表按序号、项目编码、项目名称、计量单位、工程量排列。指定 `includeFeatures: true` 后，前五列不动，在 F 列追加“项目特征描述”。两种格式各有自己的计划编号、工作簿和对照表，不可混用确认编号。
+
+下面用检修间的 `air` 专业演示。工作目录应已建立。运行保存命令前，先核对表头、第一条清单和专业行数。修改筛选条件、格式或底稿后重新预演。
+
+```powershell
+$entry = @("dist/ruler.js", "--projects", "D:/Takeoff/Working", "--profile", (Resolve-Path "examples/room/profile.json").Path)
+$items = @{ trade = "air"; includeFeatures = $true }
+$plan = $items | ConvertTo-Json -Compress | node @entry call prepare_i20_import - | ConvertFrom-Json
+$plan.headers[0].values
+$plan.batches | Format-List trade,count,first,file
+```
+
+```powershell
+$save = $items + @{ save = $true; expectedPlanId = $plan.planId }
+$save | ConvertTo-Json -Compress | node @entry call prepare_i20_import -
+$items | ConvertTo-Json -Compress | node @entry call reconcile_boq -
+```
+
+把计价软件导出的独立工作簿放进工作目录首层，即可按文件名核对，无需修改配置。下面的文件名和工作表名换成实际值。可省略 `sheet`，或传 `reportSha256` 锁定本次回传文件。已登记的报表用 `reportId`，与 `file` 二选一。工作目录文件支持 XLSX 和 XLS，读取 XLS 需要本机 Python 表格组件。
+
+```powershell
+$returned = $items + @{ file = "return.xlsx"; sheet = "分部分项工程量清单" }
+$check = $returned | ConvertTo-Json -Compress | node @entry call reconcile_boq - | ConvertFrom-Json
+$check.featureAudit
+$check.issues
+```
+
+`featureAudit` 按所选清单行统计，重码和缺项不计入特征相符数。特征核对保留空格和换行，只统一换行符。文字不同会列出工作表、行号、编码与首次差异的位置。
+
+| 字段 | 含义 |
+|---|---|
+| `matched` | 两边均有内容且一致 |
+| `different` | 文字不同或只有一边为空 |
+| `notProvided` | 回传表没有特征列，或 JSON 缺少字段 |
+| `blank` | 有特征字段，两边均为空 |
+| `unpaired` | 无法按唯一的十二位文本编码配对 |
+
+默认核对已提供的字段。原格式不含特征列时，`agreement` 仅反映编码、名称、单位和工程量。要检查特征是否在导入后保留，回传核对也传 `includeFeatures: true`，此时缺列和双方留空都列为问题。本地回读用于验证文件内容，原生软件是否接受该列要以实际导入、重开和导出结果为准。
 
 ## 维护
 

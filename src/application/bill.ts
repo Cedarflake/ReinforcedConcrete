@@ -51,20 +51,29 @@ const headers = [
   { sheet: "措施项目清单", values: ["序号", "项  目  名  称"] },
   { sheet: "其他项目清单", values: ["序号", "项  目 名  称"] },
 ]
-function tableRow(r: BillRow, i: number) {
-  return [i + 1, r.code, r.name, r.unit, r.quantity]
+export const transfer = { ...selection, includeFeatures: z.boolean().optional() }
+type Transfer = Filter & { includeFeatures?: boolean }
+
+function tableRow(r: BillRow, i: number, includeFeatures: boolean) {
+  const fields = [i + 1, r.code, r.name, r.unit, r.quantity]
+  if (includeFeatures) fields.push(r.features)
+  return fields
 }
 
-export function importData(site: Site, args: Filter) {
+export function importData(site: Site, args: Transfer) {
   const data = checkedBill(site, args)
-  const labels = site.profile.importHeaders ?? headers
-  if (labels[0].sheet !== headers[0].sheet || labels[0].values.join("|") !== headers[0].values.join("|"))
+  const base = site.profile.importHeaders ?? headers
+  if (base[0].sheet !== headers[0].sheet || base[0].values.length !== headers[0].values.length ||
+    base[0].values.some((v, i) => v !== headers[0].values[i]))
     throw new Error("请检查分部分项工程量清单的工作表名和导入列序")
-  const planId = site.fingerprint({ format: "import-1", data: data.sha256, labels })
+  const withFeatures = args.includeFeatures === true
+  const labels = base.map((h, i) => i || !withFeatures ? h : { ...h, values: [...h.values, "项目特征描述"] })
+  const format = withFeatures ? "import-features-1" : "import-1"
+  const planId = site.fingerprint({ format, data: data.sha256, labels })
   const batches = data.summary.map(({ trade }) => {
     const lines = data.rows.filter(row => row.trade === trade)
     const tables: SheetData[] = labels.map(({ sheet, values }, index) => ({
-      sheet, rows: index ? [values] : [values, ...lines.map(tableRow)],
+      sheet, rows: index ? [values] : [values, ...lines.map((line, i) => tableRow(line, i, withFeatures))],
     }))
     const bytes = site.ports.workbook(tables)
     if (JSON.stringify(site.ports.table(bytes, "items.xlsx")) !== JSON.stringify(tables))
@@ -79,7 +88,7 @@ export function importData(site: Site, args: Filter) {
   return { meta, batches, manifest, rows: data.rows }
 }
 
-export function publishImport(site: Site, args: Filter & { save?: boolean; expectedPlanId?: string }) {
+export function publishImport(site: Site, args: Transfer & { save?: boolean; expectedPlanId?: string }) {
   const { meta, batches, manifest } = importData(site, args)
   if (!args.save) return meta
   if (args.expectedPlanId !== meta.planId) throw new Error("请重新预演并确认清单导入计划")

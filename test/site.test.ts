@@ -12,7 +12,7 @@ import { z } from "zod"
 import { createLocalSession, openTools } from "../runtime.js"
 import { digest, readJson } from "../src/adapters/local.js"
 import { initialProfile, schema } from "../src/adapters/profile.js"
-import { workbook } from "../src/adapters/tables.js"
+import { readWorkbook, workbook } from "../src/adapters/tables.js"
 import { sourceProfile } from "../src/contracts/site.js"
 
 const profile = fileURLToPath(new URL("../../examples/room/profile.json", import.meta.url))
@@ -210,6 +210,100 @@ test("清单、图元、定额、试导入和报表使用同一份资料且能�
   assert.equal(errors.agreement, "different")
   for (const issue of ["前导零", "重复", "工程量"]) assert.ok(errors.issues.some(s => s.includes(issue)))
   assert.throws(() => incoming("reconcile_boq", { reportId: "return", reportSha256: "0".repeat(64) }), /版本/)
+})
+
+test("带特征试表与原格式分别预演和保存，保留多行文字及前导零", t => {
+  const { launch, dir } = setup(t)
+  const features = "=现场复核 & <明装> " + "设备".repeat(300) + "\r\n  DN25  "
+  const call = launch({ version: 1, bill: [{ ...read().bill[0], features }] })
+  const options = { includeFeatures: true }
+  const plain = call("prepare_i20_import")
+  const plan = call("prepare_i20_import", options)
+  assert.deepEqual(call("prepare_i20_import", { includeFeatures: false }), plain)
+  assert.notEqual(plan.planId, plain.planId)
+  assert.deepEqual(plan.batches[0].first, [...plain.batches[0].first, features])
+  assert.deepEqual(plan.headers[0].values, [...plain.headers[0].values, "项目特征描述"])
+  assert.deepEqual(plan.headers.slice(1), plain.headers.slice(1))
+  assert.throws(() => call("prepare_i20_import", { ...options, save: true, expectedPlanId: plain.planId }), /计划/)
+  assert.throws(() => call("prepare_i20_import", { save: true, expectedPlanId: plan.planId }), /计划/)
+  assert.equal(readdirSync(dir).length, 1)
+  for (const [includeFeatures, expectedPlanId] of [[true, plan.planId], [false, plain.planId]] as const)
+    call("prepare_i20_import", { includeFeatures, expectedPlanId, save: true })
+  const check = call("reconcile_boq", options)
+  assert.equal(check.agreement, "matched")
+  assert.equal(check.featureAudit.matched, 1)
+  assert.equal(call("reconcile_boq").featureAudit.notProvided, 1)
+  const { file, sha256 } = plan.batches[0]
+  const input = readFileSync(join(dir, file))
+  assert.equal(digest(input), sha256)
+  assert.deepEqual(readWorkbook(input)[0].rows[1], [1, code, "风机盘管", "台", 2, features])
+  const result = call("reconcile_boq", { ...options, file, reportSha256: sha256 })
+  assert.equal(result.matched, 1)
+  assert.deepEqual(result.featureAudit, check.featureAudit)
+  assert.throws(() => call("reconcile_boq", { file, reportSha256: "0".repeat(64) }), /版本/)
+  assert.throws(() => call("reconcile_boq", { file, reportId: "duplicate" }), /省略/)
+  for (const name of ["../" + file, "sub/" + file, "sample.json", ".hidden.xlsx", "CON.xls"])
+    assert.throws(() => call("reconcile_boq", { file: name }))
+  assert.deepEqual(readFileSync(join(dir, file)), input)
+})
+
+test("回传表区分未输出项目特征、空白、文字变化、重码和缺项", t => {
+  const { launch, dir } = setup(t)
+  const file = "return.xlsx", sheet = "分项"
+  const bill = read().bill[0]
+  const features = "吊顶\n暗装"
+  const incoming = launch({ version: 1, bill: [{ ...bill, features }], reports: [{ id: "return", file, type: "boq" }] })
+  const header = ["清单编码", "名称", "单位", "清单数量"]
+  const row = [code, bill.name, bill.unit, bill.quantity]
+  const check = (rows: (string | number)[][]) => {
+    writeFileSync(join(dir, file), workbook([{ sheet, rows }]))
+    const byFile = incoming("reconcile_boq", { includeFeatures: true, file, sheet })
+    const registered = incoming("reconcile_boq", { includeFeatures: true, reportId: "return" })
+    assert.deepEqual(byFile.featureAudit, registered.featureAudit)
+    assert.equal(byFile.agreement, registered.agreement)
+    return byFile
+  }
+  const omitted = check([header, row])
+  assert.equal(omitted.agreement, "different")
+  assert.equal(omitted.matched, 0)
+  assert.equal(omitted.featureAudit.notProvided, 1)
+  assert.match(omitted.issues[0], /分项 第2行 .*未提供项目特征/)
+  assert.equal(incoming("reconcile_boq", { file }).agreement, "matched")
+  const titles = [...header, "项目特征"]
+  assert.equal(check([titles, [...row, "吊顶\r\n暗装"]]).featureAudit.matched, 1)
+  for (const changed of ["吊顶暗装", "吊顶", "吊顶\n明装", ""]) {
+    const report = check([titles, [...row, changed]])
+    assert.equal(report.agreement, "different")
+    assert.equal(report.featureAudit.different, 1)
+    assert.match(report.issues[0], /项目特征/)
+  }
+  const truncated = check([titles, [...row, "吊顶\n暗"]])
+  assert.match(truncated.issues[0], /第5个字符.*文本结束/)
+  assert.throws(() => check([[...titles, "特征描述"], [...row, features, features]]), /重复列/)
+  const repeated = check([titles, [...row, features], [...row, features]])
+  assert.equal(repeated.matched, 0)
+  assert.equal(repeated.featureAudit.unpaired, 1)
+  assert.ok(repeated.issues.some(s => s.includes("重复")))
+  const absent = check([titles, ["030701009902", ...row.slice(1), features]])
+  assert.equal(absent.featureAudit.unpaired, 1)
+  assert.ok(absent.issues.some(s => s.includes("缺少")))
+  assert.throws(() => check([titles, [...row, features], header, row]), /列序/)
+})
+
+test("清单特征缺失和两边均留空时均不计为特征相符", t => {
+  const { launch, dir } = setup(t)
+  const item = { ...read().bill[0], features: "" }
+  const file = "return.json"
+  const call = launch({ version: 1, bill: [item], reports: [{ id: "return", file, type: "boq" }] })
+  const compare = (features?: string) => {
+    writeFileSync(join(dir, file), JSON.stringify([{ ...item, features }]))
+    return call("reconcile_boq", { reportId: "return", includeFeatures: true })
+  }
+  assert.equal(compare().featureAudit.notProvided, 1)
+  const empty = compare("")
+  assert.equal(empty.featureAudit.blank, 1)
+  assert.equal(empty.matched, 0)
+  assert.equal(empty.agreement, "different")
 })
 
 test("核对汇总下逐条明细，数量相同但计算式不同仍保留差异", t => {
