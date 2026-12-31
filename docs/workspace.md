@@ -308,6 +308,35 @@ node dist/ruler.js --projects D:/Takeoff/Input calibrate base.iAz sample.iAz |
 
 每个风管位置号提供 `handle`、分区、计算行名称、净段坐标、截面和倍数。新建风管使用样本中可以唯一核对的矩形截面、板厚和材料。圆弧按逆时针方向填写起止点、圆心和角度。已有系统的局部变径还可用 `resizeDucts` 选择原有截面。软件重开后的核对另用 `nativeCopies` 登记原生重存件，传 `verifyNative: true` 比较。程序回读、原生软件重开和报表核对分别记录。
 
+### 立管的楼层和变径
+
+`measure_risers` 以标高差计算竖向长度。可传 `ids`、`system`、`lowerFloor`、`upperFloor` 筛选，起止楼层须在 `levels` 中。只选某层时，仍沿用该层以下最后一次变径后的管径。每个层间区段见 `items[].spans[].sections`，起止标高和高差均用毫米，`lengthM` 已乘根数。`groups` 按公称直径汇总全部选定范围，不受分页影响。
+
+下面是一处单独核量的示例。第一层起点为 −0.200 m，变径点在第一层楼面以上 600 mm。按一根计算，DN80 长 0.6 m，DN60 长 3.0 m。把该对象放进配置顶层的 `risers`，用 `{"ids":["branch-a"]}` 查询。
+
+```json
+{
+  "id": "branch-a",
+  "system": "supply",
+  "referenceOnly": true,
+  "diameter": 80,
+  "levels": [
+    { "floor": 1, "elevationMm": -200 },
+    { "floor": 2, "elevationMm": 3400 }
+  ],
+  "changes": [
+    { "floor": 1, "offsetMm": 600, "diameter": 60 }
+  ]
+}
+```
+
+- `diameter` 是所选立管的起始管径。每个 `changes` 项指定楼层、从其楼面向上的偏移量及上段管径。偏移量小于到下一登记楼面的高差。楼面处变径可在该层用 `offsetMm: 0`，避开整段的起止边界。一次变径只能登记一次。
+- `referenceOnly: true` 适用于已核长度但尚未对应到平面根数的区段。默认汇总会略过这类记录，按编号或系统单独查询。参考段按一处计算，不填 `quota`。不同系统分开核算。变径立管的定额按各管径另查。
+- 需要对照图纸时，填 `source`，在各层的 `elevationText` 登记原图中以米为单位的标高文字。可加 `trace`，其中 `layer` 指定图层，`lines` 按自下而上的顺序列出各段 `path` 及对应的 `diameterText`。每段等径区间至少有一处 DN 标注。图线限竖向直线或两顶点直多段线。各段须相接，不能重复使用同一条管线。
+- 带图线核对的层间变径须在相邻楼层登记 `floorLine`，每个 `changes` 项的 `evidence` 填下段末条图线 `after`、尺寸文字 `dimensionText`（毫米）、尺寸线 `dimensionLine` 及上下尺寸界线 `upperGuide`、`lowerGuide`。可加 `branch` 核对支管端点。示意图坐标用于核对相接和上下关系，长度取楼层标高及尺寸文字。独立示例与异常情形见 [测试](../test/risers.test.ts)。
+
+还可用 `trace.labelAxis` 指定管径文字方向（`vertical` 或 `horizontal`）。相邻支管与竖管标注同名时，可用每条图线的 `anchor` 登记管径文字插入点，用 `evidence.dimensionAnchor` 登记尺寸文字插入点。两者均填原图坐标，按每轴 0.001 个图形单位检查位置。
+
 ### 清单和报表
 
 - `bill` 登记专业、十二位编码、名称、特征、单位和数量。`flags` 保留未决内容。`evidence` 以编码关联图纸、图号、计数路径 `paths`、辅助依据 `support`、每处数量 `each` 和展开倍数 `multiplier`。位置的图元句柄与设备文字不同时，按 `paths` 的顺序填写 `markerHandles`。同一设备跨图重复表达时，可登记 `counterpart`。

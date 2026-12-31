@@ -105,9 +105,26 @@ export const auditItem = z.strictObject({
   block: sheet.optional(), text: text(120).optional(), area: sheet.optional(), category: text(64).optional(),
   specification: text(120).optional(), note: text(500).optional(), markerHandles: z.array(placed).max(1500).optional(),
 })
+const riserFloor = integer(-200, 1000)
+const diameter = integer(1, 50000)
+const transition = z.strictObject({
+  floor: riserFloor, offsetMm: z.number().min(0).max(1e7), diameter,
+  evidence: z.strictObject({
+    after: placed, dimensionText: placed, lowerGuide: placed, upperGuide: placed,
+    dimensionLine: placed, dimensionAnchor: point.optional(), branch: placed.optional(),
+  }).optional(),
+})
 export const riser = z.strictObject({
-  id: key, diameter: integer(1, 50000), count: sizeFactor.default(1), quota: key.optional(),
-  levels: z.array(z.strictObject({ floor: integer(-200, 1000), elevationMm: z.number() })).min(2).max(500),
+  id: key, diameter, count: sizeFactor.default(1), quota: key.optional(), system: key.optional(),
+  referenceOnly: z.boolean().optional(), note: text(500).optional(),
+  levels: z.array(z.strictObject({ floor: riserFloor, elevationMm: z.number().min(-1e9).max(1e9),
+    elevationText: placed.optional(), floorLine: placed.optional(),
+  })).min(2).max(500),
+  changes: z.array(transition).min(1).max(500).optional(),
+  trace: z.strictObject({
+    layer: sheet, labelAxis: z.enum(["vertical", "horizontal"]).optional(),
+    lines: z.array(z.strictObject({ path: placed, diameterText: placed.optional(), anchor: point.optional() })).min(1).max(500),
+  }).optional(),
   source: key.optional(), paths: z.array(placed).max(1500).optional(),
 })
 export const view = z.strictObject({ ...file, id: key, title: sheet, source: key.optional(),
@@ -164,6 +181,7 @@ export const sourceProfile = z.strictObject({
 export type Bounds = z.output<typeof bounds>
 export type Entity = z.output<typeof entity>
 export type Source = z.output<typeof source>
+export type Riser = z.output<typeof riser>
 export type SiteProfile = z.output<typeof sourceProfile>
 export type Frame = z.output<typeof frame>
 export type Route = z.output<typeof route>
