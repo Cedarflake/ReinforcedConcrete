@@ -37,7 +37,7 @@ function within(root: string, file: string) {
 }
 
 function mark(data: Uint8Array, source: Source, groups: PointGroup[]) {
-  if (/\.iaz$/i.test(source.file)) return markEquipment(data, source.labelRules, groups)
+  if (/\.iaz$/i.test(source.file)) return markEquipment(data, source.labelRules, groups, source.blockPoints)
   const model = checked(project, readJson(data))
   const equipment = model.equipment ?? []
   const seen = new Set(equipment.map(e => e.handle))
@@ -92,7 +92,7 @@ export function localSite(formats: FormatAdapter[], projects?: string, profileFi
       return { sha256, entries: readQuotaDirectory(bytes) }
     },
     decodeBase64: data => Buffer.from(data, "base64"),
-    labels: (input, entry) => /\.iaz$/i.test(entry.file) ? equipmentLabels(input, entry.labelRules) : entry.labels,
+    labels: (input, entry) => /\.iaz$/i.test(entry.file) ? equipmentLabels(input, entry.labelRules, entry.blockPoints) : entry.labels,
     table: readTable,
     dwg(asset, action, input, working) {
       if (!lstatSync(drawingBridge, { throwIfNoEntry: false })?.isFile())

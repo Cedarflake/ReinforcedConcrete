@@ -52,6 +52,11 @@ export const marker = z.strictObject({
   degrees: z.literal([0, 90]).optional(),
   handle, area: sheet, position: point, anchor: point.optional(), text: text(120), canMark: z.boolean().default(true),
 })
+const blockPoint = z.strictObject({
+  paths: z.array(placed.refine(p => p.split("/").length <= 2)).min(1).max(1500),
+  owner: sheet.optional(), layer: sheet, block: sheet, area: sheet,
+  sizeMm: point.refine(d => d.every(v => v > 0)), specification: text(120),
+})
 export const pointGroup = z.strictObject({
   area: sheet, text: text(120), handles: z.array(handle).min(1).max(100),
   name: text(120), category: text(64), unit: text(16), multiplier: integer(1, 99),
@@ -77,6 +82,7 @@ const source = z.strictObject({
   frames: z.array(frame).max(1000).default([]), symbols: z.array(symbol).max(500).default([]),
   runs: z.array(runSet).max(500).default([]), routes: z.array(route).max(5000).default([]),
   labelRules: z.array(labelRule).max(64).default([]),
+  blockPoints: z.array(blockPoint).min(1).max(500).optional(),
   labels: z.array(marker).max(30000).default([]), offset: point.optional(),
   presets: z.record(key, listOfIds).optional(), original: versionId.optional(), documentId: text(40).optional(),
   calibration: fileRef.optional(), workingName: text(90).optional(),
@@ -97,7 +103,7 @@ export const auditItem = z.strictObject({
   anchor: point.optional(), schedule: z.number().nonnegative().optional(),
   each: sizeFactor.default(1), support: z.array(placed).max(1500).optional(), method: key.optional(),
   block: sheet.optional(), text: text(120).optional(), area: sheet.optional(), category: text(64).optional(),
-  specification: text(120).optional(), note: text(500).optional(), markerHandles: z.array(handle).max(1500).optional(),
+  specification: text(120).optional(), note: text(500).optional(), markerHandles: z.array(placed).max(1500).optional(),
 })
 export const riser = z.strictObject({
   id: key, diameter: integer(1, 50000), count: sizeFactor.default(1), quota: key.optional(),
@@ -163,8 +169,11 @@ export type Frame = z.output<typeof frame>
 export type Route = z.output<typeof route>
 export type Run = z.output<typeof run>
 export type LabelRule = z.output<typeof labelRule>
+export type BlockPoint = z.output<typeof blockPoint>
 export type PointGroup = z.output<typeof pointGroup>
-export type Marker = z.output<typeof marker>
+export type Marker = z.output<typeof marker> & {
+  symbol?: { block: string; layer: string; binding: "block" | "center"; rowId: string }
+}
 export type Equipment = z.output<typeof equipment>
 export type BillRow = z.output<typeof billRow>
 export type Rate = z.output<typeof rate>

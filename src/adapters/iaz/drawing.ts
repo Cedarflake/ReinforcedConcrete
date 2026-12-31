@@ -107,11 +107,13 @@ function parseGraphic(data: Buffer, shape: number, link: number, serial: number,
   ensure(guid(tag) === id && int(data, link) === 1006 && int(data, link + 4) === serial &&
     row > 0 && field(data, shape + 65)[0] === "_Ps_AzGclModel_", "图形、计量关联或工程行编号不一致")
   if (geometry === 11) {
-    ensure(begins(data, shape, pointHeader) && !!handle && Math.hypot(from[0] - to[0], from[1] - to[1]) < 1e-6 &&
+    const manual = !handle && real(data, link + 57) === 0 && real(data, link + 77) === 0 &&
+      data[link + 103] === 1 && data[link + 105] === 13
+    ensure(begins(data, shape, pointHeader) && (handle || manual) && Math.hypot(from[0] - to[0], from[1] - to[1]) < 1e-6 &&
       point(data, shape + 439).every((n, i) => n === from[i]) && int(data, tail + 2) === 1008 &&
       field(data, tail + 16)[0] === "1" && field(data, tail + 20)[0] === "1" &&
       field(data, tail + 46)[0] === "1" && int(data, tail + 75) === 1000, "计数点与文字定位不匹配")
-    return { ...base, kind: "point", handle, included: true, length: 0, cents: 0,
+    return { ...base, kind: "point", handle: handle || undefined, included: true, length: 0, cents: 0,
       shape: span(data, shape, 602), link: span(data, link, tail + 107 - link) }
   }
   ensure(begins(data, shape, lineHeader) && !handle && tail === link + 160 && (geometry === 3 || geometry === 4) &&

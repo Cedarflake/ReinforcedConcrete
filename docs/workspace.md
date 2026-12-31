@@ -261,6 +261,38 @@ $result.items | ForEach-Object { $_.code; $_.lookup.entries | Format-Table recor
 
 `preview_dwg` 的 `equipment` 使用工程记录中的计数点。标注带 `anchor` 时，工具会核对原图文字及其坐标。坐标单位通过图纸的 `mmPerUnit` 换算，工程的 `offset` 与聚焦范围 `span` 均用毫米。DWG 核量图的型号和外框随标注旋转，行号和倍数保持水平。更新后请重新构建读图组件，检查 `result.equipment.items` 中竖排点的 `degrees` 为 90。
 
+### 矩形图块计数
+
+安装算量通风图中，两个机组可以共用同一份百叶块定义。按 `B/F` 和 `C/F` 分别登记两个实例。只填 `F` 会丢失机组的位置。先用 `query_entities` 的 `placed: true` 和 `locate_object` 核实完整路径、块名、图层及中心，再把确认的图例放入工程来源的 `blockPoints`。工程与原图都需要 `sha256`，工程还需 `drawing` 和毫米平移量 `offset`。
+
+```json
+{
+  "blockPoints": [
+    { "paths": ["A"], "block": "GRILLE", "layer": "OUTLETS", "area": "夹层", "sizeMm": [300, 150], "specification": "300×150" },
+    { "paths": ["B/F", "C/F"], "owner": "UNIT", "block": "GRILLE", "layer": "OUTLETS", "area": "夹层", "sizeMm": [300, 150], "specification": "300×150" }
+  ]
+}
+```
+
+`sizeMm` 用于核对图例局部两轴的比例绝对值及实际外框。工程规格另取已核对的 `specification`。只支持顶层或一层嵌套、由直线组成且前四条边构成轴向矩形的图例。外框必须位于唯一分区，插入点换算到工程后与中心偏差不得超过 0.001 mm。顶层图块写原生句柄，嵌套图例在子块中心写手绘计数点。后者用工程行 ID 和完整路径关联，原生句柄为空。
+
+在 `bill` 和 `evidence` 中登记数量与原图依据。下例两个位置按三层展开为六个。清单编码与图源编号请换成自己的登记值。
+
+```json
+{
+  "bill": [
+    { "code": "030703011902", "trade": "通风", "name": "回风口", "unit": "个", "quantity": 6 }
+  ],
+  "evidence": [
+    { "code": "030703011902", "source": "plan", "sheet": "M1", "area": "夹层", "paths": ["B/F", "C/F"], "markerHandles": ["B/F", "C/F"], "block": "GRILLE", "specification": "300×150", "multiplier": 3 }
+  ]
+}
+```
+
+1. 在纯计数底本调用 `plan_model_changes`，传入 `{"source":"job","codes":["030703011902"]}`。图块须显式指定编码。所选项有冲突时，查看 `decisions`，更正后再预演。仅含图块的批次最多 500 个点，含文字时最多 100 个。
+2. 确认 `additions`、各项数量和倍数后，使用相同参数加 `expectedPlanId` 调用 `apply_model_changes`。已有管线的工程先回到计数底本，补点后重建管线，用 `diff_project` 的 `lines: true` 对照。
+3. 用新 `revision` 查询 `query_components`，传 `handle: "B/F"` 查看行号和中心。用 `preview_dwg` 的 `equipment.focusHandle` 定位。同版 `audit_quantities` 传工程 `source` 和 `revision`，逐项查看 `model.linked`、`missing`、`blocked` 和展开量。省略工程时只复算原图与清单。
+
 ### 安装算量工程的标定
 
 新增手绘直管和编辑已有计数点可先用[工程文件操作](projects.md#安装算量工程中的改动)。成批建立或移除原生通风系统需要同一个项目的本机标定。中性 JSON 工程无需此步骤。

@@ -4,8 +4,8 @@ import { integer, text } from "../contracts/model.js"
 import { fingerprint, operation, page } from "../contracts/operations.js"
 import type { Quantity } from "../contracts/ports.js"
 import { rowEdit } from "../contracts/projects.js"
-import { code, handle, key, pointGroup, reference, versionId } from "../contracts/site.js"
-import type { Entity, PointGroup, Reference } from "../contracts/site.js"
+import { code, key, placed, pointGroup, reference, versionId } from "../contracts/site.js"
+import type { Entity, Marker, PointGroup, Reference, Source } from "../contracts/site.js"
 import { projectDiff } from "../domain/project-diff.js"
 import { verifyInputs } from "./bill.js"
 import { publicSource, selected } from "./drawing-data.js"
@@ -14,7 +14,7 @@ import { distinct, requireValue } from "./site.js"
 import type { OpenProject, Site } from "./site.js"
 
 const lookup = { ...reference, ...page, area: text(256).optional() }
-const labelFilter = { ...lookup, handle: handle.optional(), text: text(120).optional(), marked: z.boolean().optional() }
+const labelFilter = { ...lookup, handle: placed.optional(), text: text(120).optional(), marked: z.boolean().optional() }
 const selection = { ...reference, codes: z.array(code).min(1).max(100).optional(), details: z.boolean().optional() }
 
 export function summary(rows: Quantity[]) {
@@ -31,13 +31,27 @@ export function summary(rows: Quantity[]) {
     unknown: rows.filter(r => r.includeInSummary === undefined).length, groups: [...groups.values()] }
 }
 
+export function matchesSymbol(label: Marker, entity: Entity, project: Source, drawing: Source) {
+  const offset = project.offset
+  return !!(label.symbol && label.anchor && offset && entity.path === label.handle &&
+    entity.kind === "BlockReference" && entity.block === label.symbol.block && entity.layer === label.symbol.layer &&
+    label.anchor.every((v, i) => Math.abs(v - offset[i] - entity.at[i] * drawing.mmPerUnit) <= 0.001))
+}
+
 export function inventory(site: Site, doc: OpenProject) {
   const marked = distinct(doc.model.rows.filter(r => r.handle), r => r.handle ?? "", "设备标记")
+  const manual = distinct(doc.model.rows.filter(r => r.position && !r.handle), r => r.rowId, "手绘计数")
   const labels = site.ports.labels(doc.data, doc.source)
   distinct(labels, l => l.handle, "标注句柄")
   const items = labels.map(item => {
-    const row = marked.get(item.handle)
+    const row = item.symbol?.binding === "center" ? manual.get(item.symbol.rowId) : marked.get(item.handle)
     if (row && row.area !== item.area) throw new Error("底图标注和计数分区不一致")
+    if (item.symbol) {
+      const occupied = doc.model.rows.filter(r => r.position &&
+        Math.hypot(r.position[0] - item.position[0], r.position[1] - item.position[1]) <= 0.001)
+      if (row ? occupied.length !== 1 || occupied[0] !== row : occupied.length)
+        throw new Error("图块中心已有其他计数点或关联点位偏移 " + item.handle)
+    }
     marked.delete(item.handle)
     return { ...item, marked: !!row, rowId: row?.rowId, rowNumber: row?.rowNumber, includeInSummary: row?.includeInSummary,
       name: row?.name, unit: row?.unit, multiplier: row?.multiplier, quantity: row?.quantity, specification: row?.specification,
@@ -68,9 +82,13 @@ export function revisionPreview(site: Site, doc: OpenProject, data: Uint8Array, 
   return { meta, after, diff, apply }
 }
 
-function mark(site: Site, doc: OpenProject, groups: PointGroup[]) {
+function mark(site: Site, doc: OpenProject, groups: PointGroup[], verified = false) {
   const handles = groups.flatMap(g => g.handles)
-  if (!handles.length || handles.length > 100 || handles.length !== new Set(handles).size) throw new Error("请指定 1 至 100 个不重复的标注")
+  const paths = new Set(doc.source.blockPoints?.flatMap(rule => rule.paths))
+  if (!verified && handles.some(h => paths.has(h))) throw new Error("图块计数须按清单编码预演并核对原图")
+  const limit = verified && handles.every(h => paths.has(h)) ? 500 : 100
+  if (!handles.length || handles.length > limit || handles.length !== new Set(handles).size)
+    throw new Error("请指定 1 至 " + limit + " 个不重复的标注")
   if (doc.source.labelRules.some(rule => rule.markTexts || rule.verticalTexts)) {
     const source = requireValue(doc.source.drawing, "补点前请先核对关联原图")
     site.open({ source }, "drawing")
@@ -92,7 +110,17 @@ function autoMark(site: Site, args: Reference & { details?: boolean; codes?: str
   const evidence = site.profile.evidence.filter(r => r.source === source && (!args.codes || args.codes.includes(r.code)))
   const bills = distinct(site.profile.bill, row => row.code, "清单编码")
   const configured = evidence.filter(r => r.markerHandles)
-  const targets = args.codes ?? [...new Set((configured.length ? configured : evidence).map(r => r.code))]
+  const symbols = new Set(doc.source.blockPoints?.flatMap(rule => rule.paths))
+  const occurrences = new Map<string, number>()
+  for (const link of site.profile.evidence) {
+    if (link.source !== source) continue
+    for (const path of link.markerHandles ?? []) {
+      if (symbols.has(path)) occurrences.set(path, (occurrences.get(path) ?? 0) + 1)
+    }
+  }
+  const symbolCodes = new Set(evidence.filter(e => [...e.paths, ...e.markerHandles ?? []].some(p => symbols.has(p))).map(e => e.code))
+  const targets = args.codes ?? [...new Set((configured.length ? configured : evidence).map(r => r.code).filter(c => !symbolCodes.has(c)))]
+  if (!targets.length && symbolCodes.size) throw new Error("图块计数须在 codes 中指定清单编码")
   if (!targets.length || new Set(targets).size !== targets.length) throw new Error("请指定不重复的清单编码或登记图元依据")
   const groups: PointGroup[] = []
   const required = evidence.filter(e => targets.includes(e.code)).flatMap(m => [...m.paths, ...m.support ?? [], ...m.markerHandles ?? []])
@@ -106,6 +134,7 @@ function autoMark(site: Site, args: Reference & { details?: boolean; codes?: str
       if (!bill || !matches.length) throw new Error("缺少清单或原图依据")
       const seen = new Set<string>()
       for (const link of matches) {
+        if (link.markerHandles && link.markerHandles.length !== link.paths.length) throw new Error("计数标注和原图未逐项配对")
         for (const [i, path] of link.paths.entries()) {
           const entity = requireValue(entities.get(path), "找不到对应图元")
           const handle = link.markerHandles?.[i] ?? path
@@ -115,8 +144,14 @@ function autoMark(site: Site, args: Reference & { details?: boolean; codes?: str
           const label = requireValue(items.find(row => row.handle === handle), "未匹配到可定位标注")
           const origin = entities.get(handle)
           const text = link.specification ?? origin?.text ?? entity.text
-          if (link.markerHandles && (!origin || origin.text !== text)) throw new Error("设备引线文字与登记规格不同")
-          if (doc.source.offset && label.anchor && origin) {
+          if (symbols.has(path) && !label.symbol) throw new Error("登记的图块不能改用文字计数 " + path)
+          if (label.symbol) {
+            if (occurrences.get(handle) !== 1) throw new Error("图块未唯一对应清单位置 " + handle)
+            if (!args.codes || link.markerHandles?.[i] !== path || link.block !== entity.block ||
+              !matchesSymbol(label, entity, doc.source, drawing.source))
+              throw new Error("图块路径、块名、图层或原图坐标不同 " + path)
+          } else if (link.markerHandles && (!origin || origin.text !== text)) throw new Error("设备引线文字与登记规格不同")
+          if (!label.symbol && doc.source.offset && label.anchor && origin) {
             const shift = doc.source.offset
             if (label.anchor.some((v, i) => Math.abs(v - shift[i] - origin.at[i] * drawing.source.mmPerUnit) > 0.001))
               throw new Error("底图与工程标注坐标未对齐")
@@ -148,11 +183,11 @@ function autoMark(site: Site, args: Reference & { details?: boolean; codes?: str
       return { code, status: "blocked", reason: error instanceof Error ? error.message : "未通过定位核对" }
     }
   })
-  if (!groups.length) {
+  if (!groups.length || targets.some(c => symbolCodes.has(c)) && decisions.some(d => d.status === "blocked")) {
     if (applyId) throw new Error("没有通过核对的新增点位")
     return { source: publicSource(doc), decisions, additions: 0, planId: null, saved: undefined }
   }
-  const result = mark(site, doc, groups)
+  const result = mark(site, doc, groups, true)
   const planId = site.fingerprint({ plan: result.meta.planId, drawing: drawing.sha256, decisions })
   if (applyId && applyId !== planId) throw new Error("补点计划已变化，请重新预演")
   if (applyId) site.confirm(drawing)
@@ -197,7 +232,8 @@ export function modelOperations(site: Site) {
         rows: doc.model.rows.length, lines: doc.model.lines.length, areas: doc.model.areas, tables: doc.model.tables },
         capabilities: doc.model.capabilities, summary: summary(doc.model.rows), profile: {
           calibrationRegistered: !!doc.source.calibration, drawing: doc.source.drawing,
-          labelRules: doc.source.labelRules.length, workByCopy: !!site.ports.workspace,
+          labelRules: doc.source.labelRules.length, blockPoints: doc.source.blockPoints?.flatMap(g => g.paths).length ?? 0,
+          workByCopy: !!site.ports.workspace,
           routeCount: doc.source.routes.length || (doc.source.drawing ? site.get(doc.source.drawing).routes.length : 0),
         } }
     }),
@@ -218,7 +254,7 @@ export function modelOperations(site: Site) {
       return { ...target.meta, result: { added: target.meta.rows.added, items: target.diff.items },
         saved: args.save ? target.apply(args.expectedPlanId) : undefined }
     }, true),
-    plan_model_changes: operation(z.strictObject(selection), "按清单编码、图纸位置和倍数预演补点。缺项时保留原因。", a => autoMark(site, a)),
+    plan_model_changes: operation(z.strictObject(selection), "按清单编码、图纸位置和倍数预演补点。矩形图块需在 codes 中指定，所选项全部相符才生成计划。", a => autoMark(site, a)),
     apply_model_changes: operation(z.strictObject({ ...selection, expectedPlanId: fingerprint }),
       "复算已确认的补点计划，将通过核对的项目另存为工程副本。", a => autoMark(site, a, a.expectedPlanId), true),
     diff_project: operation(z.strictObject({ source: key, fromRevision: versionId.optional(), toRevision: versionId.optional(),

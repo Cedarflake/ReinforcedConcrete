@@ -3,7 +3,7 @@ import { z } from "zod"
 import { drawingQuery, textEdits } from "../contracts/drawing.js"
 import { checked, integer, text } from "../contracts/model.js"
 import { fingerprint, operation, page } from "../contracts/operations.js"
-import { bounds, code, dimensions, frame, handle, key, placed, reference } from "../contracts/site.js"
+import { bounds, code, dimensions, frame, key, placed, reference } from "../contracts/site.js"
 import type { Entity, Frame } from "../contracts/site.js"
 import { inside, pathsOf, trace, vertices } from "../domain/drawing.js"
 import { drawingAction, drawingItems, fetchEntities, listed, nativeFile, publicSource, replay, selected } from "./drawing-data.js"
@@ -152,7 +152,7 @@ export function drawingOperations(site: Site) {
     }),
     preview_dwg: operation(z.strictObject({
       source: key, draft: fingerprint.optional(), ...dimensions, layers: z.array(text(256)).min(1).max(48).optional(),
-      equipment: z.strictObject({ ...reference, focusHandle: handle.optional(), span: integer(1, 100000).optional() }).optional(),
+      equipment: z.strictObject({ ...reference, focusHandle: placed.optional(), span: integer(1, 100000).optional() }).optional(),
     }), "用视口或设备句柄生成局部核量图。软件原生截图见 read_view。", args => {
       if (!!args.bounds === !!args.equipment?.focusHandle || args.draft && args.equipment) throw new Error("请指定视口或设备焦点，核对设备请用原图")
       return preview(site, site.open(args, "drawing"), args)

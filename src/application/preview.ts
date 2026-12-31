@@ -7,6 +7,7 @@ import type { Stroke } from "../contracts/site-ports.js"
 import { pathsOf, vertices } from "../domain/drawing.js"
 import type { Shape } from "../domain/measurement.js"
 import { drawingAction, drawingItems, nativeFile, publicSource, replay, selected } from "./drawing-data.js"
+import { matchesSymbol } from "./models.js"
 import { distinct } from "./site.js"
 import type { Document, Site } from "./site.js"
 
@@ -38,17 +39,20 @@ function overlay(site: Site, doc: Document, requested?: Options["equipment"]) {
     throw new Error("请先在本地配置中登记工程底图与导入平移量")
   const [dx, dy] = project.source.offset
   const scale = doc.source.mmPerUnit
-  const labels = distinct(project.source.labelRules.length || project.source.labels.length
+  const labels = distinct(project.source.labelRules.length || project.source.labels.length || project.source.blockPoints?.length
     ? site.ports.labels(project.data, project.source) : [], item => item.handle, "设备文字")
-  const marked = project.model.rows.flatMap(row => row.position && row.handle
-    ? [{ row, handle: row.handle, position: row.position, label: labels.get(row.handle) }] : [])
+  const manual = new Map([...labels.values()].flatMap(l => l.symbol?.binding === "center" ? [[l.symbol.rowId, l.handle] as const] : []))
+  const marked = project.model.rows.flatMap(row => {
+    const handle = row.handle ?? manual.get(row.rowId)
+    return row.position && handle ? [{ row, handle, position: row.position, label: labels.get(handle) }] : []
+  })
   const anchors = marked.flatMap(item => item.label?.anchor ? [item.handle] : [])
   const entities = anchors.length ? selected(site, doc, anchors) : undefined
   const Points = marked.map(({ row, handle, position, label }) => {
     const entity = entities?.get(handle)
     if (label && (row.area !== label.area || position.some((n, i) => Math.abs(n - label.position[i]) > 0.001)))
       throw new Error("计数点和工程底图标注不在同一位置 " + handle)
-    if (label?.anchor && (!entity || entity.text !== label.text ||
+    if (label?.anchor && (!entity || (label.symbol ? !matchesSymbol(label, entity, project.source, doc.source) : entity.text !== label.text) ||
       Math.abs(label.anchor[0] - dx - entity.at[0] * scale) > 0.001 ||
       Math.abs(label.anchor[1] - dy - entity.at[1] * scale) > 0.001))
       throw new Error("原图与工程底图的标注或导入平移量不一致 " + handle)

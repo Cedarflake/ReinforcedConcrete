@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto"
 
 import type { Point } from "../../contracts/model.js"
-import type { LabelRule, Marker, PointGroup } from "../../contracts/site.js"
+import type { BlockPoint, LabelRule, Marker, PointGroup } from "../../contracts/site.js"
 import { Archive } from "./archive.js"
 import { embedded } from "./background.js"
+import { blockLabels } from "./block-points.js"
 import { encode, ensure, field, floats, int, ints, join, point, real, replaceBlock, splice,
   text, u16, uuidAt, uuidBytes } from "./codec.js"
 import { within } from "./drawing.js"
@@ -60,9 +61,8 @@ function readLabel(raw: Buffer, start: number, drawing: Drawing, rules: LabelRul
       vertical ? y + width / 2 : y + height / 2], canMark }
 }
 
-function scan(archive: Archive, drawing: Drawing, rules?: LabelRule[]) {
+function scan(data: Buffer, drawing: Drawing, rules?: LabelRule[]) {
   if (rules && !rules.length) return []
-  const data = embedded(archive, drawing.backgroundName)
   const result = new Map<string, Label>()
   let cursor = 0
   while (cursor < data.length) {
@@ -79,14 +79,30 @@ function scan(archive: Archive, drawing: Drawing, rules?: LabelRule[]) {
 
 export function discoverLabels(archive: Archive) {
   const { layout } = inspectNative(archive, sharedTables(archive))
-  return scan(archive, layout.drawing).map(({ handle, anchor, text, layer, style, height, cell, degrees }) =>
+  const data = embedded(archive, layout.drawing.backgroundName)
+  return scan(data, layout.drawing).map(({ handle, anchor, text, layer, style, height, cell, degrees }) =>
     ({ handle, anchor, text, layer, style, height, cell, vertical: degrees !== 0 }))
 }
 
-export function equipmentLabels(input: Uint8Array, rules: LabelRule[]) {
+function findLabels(archive: Archive, drawing: Drawing, table: string, rules: LabelRule[], blocks?: BlockPoint[]) {
+  if (!rules.length && !blocks?.length) return []
+  const data = embedded(archive, drawing.backgroundName)
+  const labels: Marker[] = scan(data, drawing, rules)
+  if (blocks?.length) {
+    const points = blockLabels(data, drawing, blocks, path => markerId(table, "equipment", path))
+    const names = new Set(labels.map(l => l.handle))
+    for (const label of points) {
+      ensure(!names.has(label.handle), "同一位置登记了文字和图块")
+      labels.push(label)
+    }
+  }
+  return labels
+}
+
+export function equipmentLabels(input: Uint8Array, rules: LabelRule[], blocks?: BlockPoint[]) {
   const archive = new Archive(input)
-  const { layout } = inspectNative(archive, sharedTables(archive))
-  const labels = scan(archive, layout.drawing, rules)
+  const { layout, table } = inspectNative(archive, sharedTables(archive))
+  const labels = findLabels(archive, layout.drawing, table.id, rules, blocks)
   for (const label of labels) label.canMark &&= layout.canRebuild
   return labels
 }
@@ -99,7 +115,7 @@ function markerId(table: string, kind: string, handle: string) {
   return uuidAt(bytes, 0)
 }
 
-function graphic(label: Label, id: string): Graphic {
+function graphic(label: Marker, id: string): Graphic {
   const key = int(uuidBytes(id), 0) & 0x3fffffff
   const xy = label.position
   const [x, y] = xy
@@ -124,30 +140,33 @@ function graphic(label: Label, id: string): Graphic {
   ints(1000).copy(shape, 481)
   ints(1).copy(shape, 535)
   text("默认高度").copy(shape, 548)
-  const handle = text(label.handle)
+  const manual = label.symbol?.binding === "center"
+  const source = manual ? undefined : label.handle
+  const handle = text(source)
   const tail = 117 + handle.length + 41
   const link = Buffer.alloc(tail + 107)
   ints(1006).copy(link)
   link[24] = 11
   // The link stores the axis-aligned extents, while the cross stays upright.
   const vertical = label.degrees === 90
-  floats(x, y, x, y, vertical ? label.width : label.height).copy(link, 25)
-  floats(vertical ? label.height : label.width).copy(link, 77)
+  ensure(label.width && label.height, "计数对象缺少边界")
+  floats(x, y, x, y, manual ? 0 : vertical ? label.width : label.height).copy(link, 25)
+  floats(manual ? 0 : vertical ? label.height : label.width).copy(link, 77)
   link[103] = 1
   link[105] = 13
   join(handle, text(id)).copy(link, 117)
   ints(1008).copy(link, tail + 2)
   for (const delta of [16, 20, 46]) text("1").copy(link, tail + delta)
   ints(1000).copy(link, tail + 75)
-  return { kind: "point", handle: label.handle, key, id, serial: 0, row: 0, from: xy, to: xy,
+  return { kind: "point", handle: source, key, id, serial: 0, row: 0, from: xy, to: xy,
     shape, link, included: true, length: 0, cents: 0 }
 }
 
-export function markEquipment(input: Uint8Array, rules: LabelRule[], groups: PointGroup[]) {
+export function markEquipment(input: Uint8Array, rules: LabelRule[], groups: PointGroup[], blocks?: BlockPoint[]) {
   const archive = new Archive(input)
   const { layout, table, block, main } = inspectNative(archive, sharedTables(archive))
   ensure(layout.canRebuild && !layout.lines.length, "请在图形与计数项逐一对应的计数底本中补点")
-  const labels = scan(archive, layout.drawing, rules)
+  const labels = findLabels(archive, layout.drawing, table.id, rules, blocks)
   const existing = new Set(layout.drawing.graphics.map(g => g.handle))
   const keys = new Set(layout.drawing.graphics.map(g => g.key))
   const rows = draftRows(layout)
@@ -159,6 +178,11 @@ export function markEquipment(input: Uint8Array, rules: LabelRule[], groups: Poi
       ensure(label?.canMark && label.text === group.text && label.area === group.area,
         "设备句柄、分区、标注或可写条件不匹配")
       ensure(!existing.has(handle), "已有计数标记或批内重复")
+      if (label.symbol) {
+        const [x, y] = label.position
+        ensure(!layout.drawing.graphics.some(g => Math.hypot(g.from[0] - x, g.from[1] - y) <= 0.001),
+          "图块中心已有计数点")
+      }
       existing.add(handle)
       const mark = graphic(label, markerId(table.id, "shape", handle))
       ensure(mark.key > 0 && !keys.has(mark.key), "重复的计数图形编号")
@@ -168,8 +192,8 @@ export function markEquipment(input: Uint8Array, rules: LabelRule[], groups: Poi
       rows.push({ fields, paths: [mark], included: true, changed: true })
     }
   }
-  ensure(rows.length > layout.rows.length && rows.length - layout.rows.length <= 100 && rows.length <= 2000,
-    "每次补 1 至 100 个计数标记，图纸表最多 2000 个计数项")
+  ensure(rows.length > layout.rows.length && rows.length - layout.rows.length <= 500 && rows.length <= 2000,
+    "一次最多补 500 个计数标记，图纸表最多 2000 个计数项")
   const content = assemble(layout, rows)
   const output = archive.withUpdates(new Map([
     [mainStream, splice(main, [replaceBlock(block, content)])],
@@ -177,7 +201,8 @@ export function markEquipment(input: Uint8Array, rules: LabelRule[], groups: Poi
   ]))
   const reread = iazAdapter.read(output)
   ensure(reread.capabilities.readLines && rows.every(({ fields, paths }, i) =>
-    reread.rows[i]?.handle === paths[0].handle && reread.rows[i].rowId === fields.UniqueID),
+    reread.rows[i]?.handle === paths[0].handle && reread.rows[i]?.rowId === fields.UniqueID &&
+    reread.rows[i].position?.every((v, j) => v === paths[0].from[j])),
     "新增计数标记与共享表回读不一致")
   return output
 }

@@ -49,6 +49,13 @@ export function site(ports: SitePorts) {
   distinct(profile.risers, item => item.id, "立管编号")
   for (const entry of profile.sources) {
     if (entry.drawing && sources.get(entry.drawing)?.kind !== "drawing") throw new Error("工程未匹配到登记底图")
+    if (entry.blockPoints) {
+      if (entry.kind !== "project" || !/\.iaz$/i.test(entry.file) || !entry.offset || !entry.sha256 ||
+        !entry.drawing || !sources.get(entry.drawing)?.sha256)
+        throw new Error("图块计数须登记工程、原图指纹及底图平移量")
+      const paths = entry.blockPoints.flatMap(rule => rule.paths)
+      if (paths.length > 2000 || new Set(paths).size !== paths.length) throw new Error("图块放置路径重复或超过 2000 个")
+    }
     distinct(entry.frames, f => f.id, "图框编号")
     distinct(entry.routes, r => r.id, "管线位置号")
     distinct(entry.labels, l => l.handle, "设备标注句柄")

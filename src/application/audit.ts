@@ -7,7 +7,7 @@ import { price } from "../domain/pricing.js"
 import { checkedBill, selection } from "./bill.js"
 import type { Filter } from "./bill.js"
 import { selected } from "./drawing-data.js"
-import { inventory } from "./models.js"
+import { inventory, matchesSymbol } from "./models.js"
 import { paginate } from "./pagination.js"
 import { distinct, requireValue } from "./site.js"
 import type { OpenProject, Site } from "./site.js"
@@ -62,12 +62,12 @@ function equipment(site: Site, doc: OpenProject) {
   const index = distinct(inventory(site, doc), r => r.handle, "设备句柄")
   const counts = new Map<string, number>()
   for (const target of targets) for (const id of target.markerHandles ?? []) counts.set(id, (counts.get(id) ?? 0) + 1)
-  return (row: BillRow, links: Link[]) => {
+  return (row: BillRow, links: Link[], found: Map<string, Map<string, Entity>>) => {
     let linked = 0, missing = 0, blocked = 0, quantity = 0
     const relevant = links.filter(e => e.source === source)
     if (!relevant.some(e => e.markerHandles)) return
     for (const e of relevant) {
-      for (const [i] of e.paths.entries()) {
+      for (const [i, path] of e.paths.entries()) {
         const id = e.markerHandles?.[i]
         const label = id ? index.get(id) : undefined
         if (!label?.marked) {
@@ -75,7 +75,9 @@ function equipment(site: Site, doc: OpenProject) {
           continue
         }
         const other = e.counterpart && index.get(e.counterpart.handle)
+        const entity = found.get(e.source)?.get(path)
         if (!label.includeInSummary || label.area !== (e.area ?? e.sheet) || counts.get(label.handle) !== 1 ||
+          label.symbol && (!entity || e.block !== entity.block || !matchesSymbol(label, entity, doc.source, site.get(e.source))) ||
           label.name !== (e.markerName ?? row.name) || label.specification !== (e.specification ?? label.text) ||
           label.unit !== row.unit || Number(label.quantity) !== e.each * e.multiplier ||
           e.counterpart && (!other || other.area !== e.counterpart.area || other.text !== label.text ||
@@ -104,7 +106,7 @@ export function audit(site: Site, args: Filter & { details?: boolean; offset?: n
     const scheduleDelta = schedule !== undefined && quantity !== null ? quantity - schedule : undefined
     const delta = quantity === null ? null : quantity - row.quantity
     return { code: row.code, trade: row.trade, name: row.name, unit: row.unit,
-      model: compare?.(row, results), draft: row.quantity, calculated: quantity, positions, delta, schedule, scheduleDelta, flags: row.flags,
+      model: compare?.(row, results, found), draft: row.quantity, calculated: quantity, positions, delta, schedule, scheduleDelta, flags: row.flags,
       status: delta === null ? "unverified" : delta === 0 ? "matched" : "different",
       evidence: args.details ? results : undefined }
   })
@@ -122,8 +124,12 @@ export function audit(site: Site, args: Filter & { details?: boolean; offset?: n
 
 export function auditOperations(site: Site) {
   return {
-    audit_quantities: operation(z.strictObject({ ...selection, ...page, details: z.boolean().optional() }),
-      "按登记的原图放置路径回查设备、计数和展开倍数，逐项比较清单。没有依据的编码单列。", args => audit(site, args)),
+    audit_quantities: operation(z.strictObject({ ...selection, ...reference, source: key.optional(), ...page, details: z.boolean().optional() }),
+      "按原图放置路径和楼层倍数复算清单。提供 source 时逐点核对指定工程版本的已关联项目。", args => {
+        if (!args.source && (args.revision || args.expectedSha256)) throw new Error("请选择工程来源")
+        const doc = args.source ? site.project({ ...args, source: args.source }) : undefined
+        return { ...audit(site, args, doc), projectSha256: doc?.sha256 }
+      }),
     evidence_index: operation(z.strictObject({ ...reference, source: key.optional(), code, trade: key.optional(), ...page }),
       "按清单编码追溯原图位置、楼层倍数、定额和可选的工程计数行。", args => {
         const filter = { trade: args.trade, codes: [args.code] }

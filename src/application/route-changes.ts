@@ -65,7 +65,7 @@ export function changeRoutes(site: Site, args: Edit, kind?: LineKind, expectedPl
     } else if (!item || !sameLine(item, record.target) || !item.includeInSummary)
       throw new Error("副本回读位置、规格或计量状态不符 " + record.target.id)
   }
-  const points = new Set(project.model.rows.filter(r => r.handle).map(r => r.rowId))
+  const points = new Set(project.model.rows.filter(r => r.position).map(r => r.rowId))
   for (const item of result.diff.items) {
     if (item.type === "row" ? points.has(item.id) : !byId.has(item.id)) throw new Error("未选管段或设备点受到了影响")
   }
@@ -79,7 +79,7 @@ export function changeRoutes(site: Site, args: Edit, kind?: LineKind, expectedPl
   })
   if (expectedPlanId && drawing) site.confirm(drawing)
   const saved = expectedPlanId ? result.apply(expectedPlanId) : undefined
-  const totals = { points: resultRows.filter(row => row.handle).length,
+  const totals = { points: resultRows.filter(row => row.position).length,
     ducts: result.after.lines.filter(s => s.kind === "duct").length,
     pipes: result.after.lines.filter(s => s.kind === "pipe").length }
   const adjustments = result.diff.items.filter(r => r.type === "row")
